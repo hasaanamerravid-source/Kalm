@@ -156,11 +156,7 @@ const Dew = (function dewRuntime() {
     return out;
   }
 
-  function h(type, props) {
-    for (var _len = arguments.length, children = new Array(_len > 2 ? _len - 2 : 0), _key = 2; _key < _len; _key++) {
-      children[_key - 2] = arguments[_key];
-    }
-
+  function h(type, props, ...children) {
     const normalizedProps = props || {};
     return {
       type,
@@ -180,6 +176,23 @@ const Dew = (function dewRuntime() {
     if (condition) return renderThen();
     return renderElse ? renderElse() : null;
   }
+
+  // Common bubbling events are handled by one root listener per type instead
+  // of one listener per element. Less memory and faster list construction.
+  const DELEGATED_EVENTS = new Set([
+    "click",
+    "dblclick",
+    "input",
+    "change",
+    "submit",
+    "keydown",
+    "keyup",
+    "keypress",
+    "mousedown",
+    "mouseup",
+    "pointerdown",
+    "pointerup",
+  ]);
 
   /* ------------------------------ reactivity ----------------------------- */
 
@@ -246,20 +259,44 @@ const Dew = (function dewRuntime() {
   function setEvent(el, eventName, handler) {
     if (!el.__dewEvents) el.__dewEvents = new Map();
     const events = el.__dewEvents;
-    const previous = events.get(eventName);
+    const existing = events.get(eventName);
 
-    if (previous) {
-      el.removeEventListener(eventName, previous.wrapper);
+    if (DELEGATED_EVENTS.has(eventName)) {
+      if (typeof handler === "function") {
+        if (existing) {
+          existing.handler = handler;
+        } else {
+          events.set(eventName, { handler, delegated: true });
+        }
+      } else if (existing) {
+        events.delete(eventName);
+      }
+      return;
+    }
+
+    if (existing) {
+      if (typeof handler === "function") {
+        // The listener stays stable across renders; only the closure changes.
+        existing.handler = handler;
+        return;
+      }
+
+      el.removeEventListener(eventName, existing.invoker);
       events.delete(eventName);
+      return;
     }
 
     if (typeof handler === "function") {
-      const wrapper = function (event) {
-        if (eventName === "submit") event.preventDefault();
-        return handler(event);
+      const record = {
+        handler,
+        invoker(event) {
+          if (eventName === "submit") event.preventDefault();
+          return record.handler(event);
+        },
       };
-      events.set(eventName, { handler, wrapper });
-      el.addEventListener(eventName, wrapper);
+
+      events.set(eventName, record);
+      el.addEventListener(eventName, record.invoker);
     }
   }
 
@@ -466,6 +503,32 @@ const Dew = (function dewRuntime() {
     let container = null;
     let oldChildren = [];
     let queued = false;
+    let delegationAttached = false;
+
+    function delegatedDispatch(event) {
+      const type = event.type;
+      let node = event.target;
+
+      while (node && node !== container) {
+        const record = node.__dewEvents && node.__dewEvents.get(type);
+
+        if (record && typeof record.handler === "function") {
+          if (type === "submit") event.preventDefault();
+          record.handler(event);
+          if (event.cancelBubble) break;
+        }
+
+        node = node.parentNode;
+      }
+    }
+
+    function attachDelegation(root) {
+      if (delegationAttached) return;
+      for (const type of DELEGATED_EVENTS) {
+        root.addEventListener(type, delegatedDispatch);
+      }
+      delegationAttached = true;
+    }
 
     function flush() {
       queued = false;
@@ -492,6 +555,7 @@ const Dew = (function dewRuntime() {
         if (!container) {
           throw new Error('Kalm could not find the mount element "' + target + '".');
         }
+        attachDelegation(container);
         flush();
         return container;
       },

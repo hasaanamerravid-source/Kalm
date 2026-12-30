@@ -45,7 +45,7 @@ fn reset
 - **One language for HTML, CSS, and behavior** — no separate JSX or template syntax.
 - **Extremely small syntax** — indentation blocks, no required semicolons or braces.
 - **Reactive state** — mutate state and the view updates automatically.
-- **A tiny virtual DOM** — keyed lists, batched updates, and form-aware patching.
+- **A tiny virtual DOM** — keyed lists, batched updates, delegated events, and form-aware patching.
 - **Optional WebAssembly kernels** — mark a pure numeric function `fast` to compile it to WASM, with an automatic JavaScript fallback.
 - **Real browser output** — the compiler emits one HTML file containing CSS, JS, and optional WASM.
 - **A live playground** — edit Kalm and see the compiled app in a sandboxed iframe.

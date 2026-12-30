@@ -54,10 +54,21 @@ The normal view runtime is deliberately small:
 - State changes are batched with `queueMicrotask`; ten synchronous mutations cause one render.
 - Lists use keys when provided, allowing stable DOM reuse.
 - The virtual DOM is local to the generated file; there is no framework download or reconciler dependency.
-- Event handlers are attached directly and updated during patching.
+- Common events use root-level delegation, so a list with 1,000 buttons does not create 1,000 browser event listeners.
+- Non-delegated events use stable invoker functions; re-renders update the closure instead of removing and re-adding listeners.
 - Text and attribute changes touch only the affected DOM nodes.
 - Form controls are reconciled carefully so typing does not reset the caret.
 - CSS is emitted as static CSS, not CSS-in-JS.
+
+The list-patching benchmark can be run with:
+
+```bash
+npm run bench:render
+```
+
+It uses jsdom, so it measures virtual-DOM and DOM-tree work, not browser layout,
+paint, style recalculation, or real input latency. Run it on an otherwise idle
+machine; parallel builds can materially change the numbers.
 
 For forms, dashboards, todo apps, calculators, and landing pages, DOM/layout
 costs usually exceed the cost of the small JavaScript runtime.

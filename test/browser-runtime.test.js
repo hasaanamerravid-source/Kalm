@@ -45,6 +45,25 @@ test("counter renders and updates through clicks", async () => {
   assert.equal(count.textContent, "0");
 });
 
+test("delegated events receive clicks from nested child elements", async () => {
+  const { document, window } = mount(`app "Delegation"
+
+state
+  clicks = 0
+
+view
+  main
+    button @click clicks += 1
+      span "Inner label"
+`);
+  await tick();
+
+  document.querySelector("span").click();
+  await tick();
+
+  assert.equal(window.__kalm.S.clicks, 1);
+});
+
 test("tasks support adding, filtering, toggling, and deleting", async () => {
   const { document, window } = mount(example("tasks.kalm"));
   await tick();
