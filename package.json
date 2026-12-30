@@ -24,6 +24,14 @@
   ],
   "author": "Kalm",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hasaanamerravid-source/Kalm.git"
+  },
+  "homepage": "https://github.com/hasaanamerravid-source/Kalm#readme",
+  "bugs": {
+    "url": "https://github.com/hasaanamerravid-source/Kalm/issues"
+  },
   "engines": {
     "node": ">=20"
   },
