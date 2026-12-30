@@ -1,0 +1,80 @@
+import { parseSource } from "./parser.js";
+import { Generator } from "./codegen.js";
+import { KalmError } from "./errors.js";
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeInlineScript(source) {
+  return source.replace(/<\/script/gi, "<\\/script");
+}
+
+function safeInlineStyle(source) {
+  return source.replace(/<\/style/gi, "<\\/style");
+}
+
+export function compile(source, options = {}) {
+  let program;
+
+  try {
+    program = parseSource(source);
+  } catch (error) {
+    if (error instanceof KalmError) {
+      error.source = source;
+    }
+    throw error;
+  }
+
+  const generator = new Generator(program);
+  const css = generator.css();
+  const javascript = generator.javascript(options.target || "#app");
+  const title = program.title || "Kalm App";
+  const language = options.language || "en";
+
+  const html = `<!doctype html>
+<html lang="${escapeHtml(language)}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="generator" content="Kalm 0.1.0" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+${safeInlineStyle(css).trim()}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+${safeInlineScript(javascript)}
+  </script>
+</body>
+</html>
+`;
+
+  return {
+    html,
+    css,
+    js: javascript,
+    ast: program,
+  };
+}
+
+export function check(source) {
+  const program = parseSource(source);
+  return {
+    ok: true,
+    title: program.title,
+    stateCount: program.state.length,
+    functionCount: program.functions.length,
+    viewCount: program.view.length,
+    styleBlockCount: program.styles.length,
+  };
+}
+
+export { KalmError };

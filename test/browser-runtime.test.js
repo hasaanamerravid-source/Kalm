@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { compile } from "../src/compiler.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const example = (name) => fs.readFileSync(path.join(here, "..", "examples", name), "utf8");
+const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+function mount(source) {
+  const html = compile(source).html;
+  const dom = new JSDOM(html, {
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+  });
+  return { dom, document: dom.window.document, window: dom.window };
+}
+
+test("counter renders and updates through clicks", async () => {
+  const { document } = mount(example("counter.kalm"));
+  await tick();
+
+  const count = document.querySelector(".count");
+  const buttons = [...document.querySelectorAll("button")];
+
+  assert.equal(count.textContent, "0");
+
+  buttons[1].click(); // +
+  await tick();
+  assert.equal(count.textContent, "1");
+
+  buttons[1].click();
+  await tick();
+  assert.equal(count.textContent, "2");
+
+  buttons[0].click(); // -
+  await tick();
+  assert.equal(count.textContent, "1");
+
+  buttons[2].click(); // reset
+  await tick();
+  assert.equal(count.textContent, "0");
+});
+
+test("tasks support adding, filtering, toggling, and deleting", async () => {
+  const { document, window } = mount(example("tasks.kalm"));
+  await tick();
+
+  assert.equal(document.querySelectorAll("li.task").length, 3);
+  assert.match(document.querySelector(".meta").textContent, /2 remaining/);
+
+  const input = document.querySelector("input:not([type])");
+  input.value = "Write Kalm tests";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  await tick();
+
+  document.querySelector("form.add").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  await tick();
+
+  assert.equal(document.querySelectorAll("li.task").length, 4);
+  assert.match(document.querySelector(".meta").textContent, /3 remaining/);
+  assert.equal(input.value, "");
+
+  const filterButton = (label) => [...document.querySelectorAll(".filters button")].find((button) => button.textContent === label);
+
+  filterButton("Active").click();
+  await tick();
+  assert.equal(document.querySelectorAll("li.task").length, 3);
+
+  filterButton("Done").click();
+  await tick();
+  assert.equal(document.querySelectorAll("li.task").length, 1);
+
+  filterButton("All").click();
+  await tick();
+  assert.equal(document.querySelectorAll("li.task").length, 4);
+
+  const firstCheckbox = document.querySelector("li.task input[type='checkbox']");
+  firstCheckbox.checked = false;
+  firstCheckbox.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await tick();
+  assert.match(document.querySelector(".meta").textContent, /4 remaining/);
+
+  document.querySelector("button.delete").click();
+  await tick();
+  assert.equal(document.querySelectorAll("li.task").length, 3);
+});
+
+test("calculator evaluates arithmetic", async () => {
+  const { document } = mount(example("calculator.kalm"));
+  await tick();
+
+  const screen = document.querySelector(".screen");
+  const key = (label) => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === label);
+  const press = async (label) => {
+    key(label).click();
+    await tick();
+  };
+
+  assert.equal(screen.textContent, "0");
+
+  await press("8");
+  await press("+");
+  await press("4");
+  await press("=");
+  assert.equal(screen.textContent, "12");
+
+  await press("C");
+  await press("9");
+  await press("×");
+  await press("9");
+  await press("=");
+  assert.equal(screen.textContent, "81");
+});
+
+test("fast fibonacci example runs embedded WebAssembly", async () => {
+  const { document } = mount(example("fibonacci.kalm"));
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  const result = document.querySelectorAll(".stat strong")[1];
+  const runButton = [...document.querySelectorAll("button")].find((button) =>
+    button.textContent.includes("Run fast fib")
+  );
+
+  assert.equal(result.textContent, "0");
+  runButton.click();
+  await new Promise((resolve) => setTimeout(resolve, 120));
+
+  assert.equal(result.textContent, "317811");
+});

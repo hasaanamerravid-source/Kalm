@@ -1,0 +1,40 @@
+{
+  "name": "kalm-lang",
+  "version": "0.1.0",
+  "description": "Kalm — a calm, tiny, browser-first language for structure, style, state, and behavior in one file.",
+  "type": "module",
+  "bin": {
+    "kalm": "./bin/kalm.js"
+  },
+  "scripts": {
+    "build": "node bin/kalm.js build examples/counter.kalm && node bin/kalm.js build examples/tasks.kalm && node bin/kalm.js build examples/calculator.kalm && node bin/kalm.js build examples/fibonacci.kalm",
+    "test": "node --test test/*.test.js",
+    "playground": "node bin/kalm.js playground --port 4321",
+    "check": "node bin/kalm.js check examples/counter.kalm && node bin/kalm.js check examples/tasks.kalm && node bin/kalm.js check examples/calculator.kalm && node bin/kalm.js check examples/fibonacci.kalm"
+  },
+  "keywords": [
+    "language",
+    "compiler",
+    "browser",
+    "html",
+    "css",
+    "reactive",
+    "kalm"
+  ],
+  "author": "Kalm",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "src",
+    "playground",
+    "examples",
+    "README.md",
+    "SYNTAX.md"
+  ],
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

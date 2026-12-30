@@ -1,0 +1,125 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { compile, check } from "../src/compiler.js";
+import { parseSource } from "../src/parser.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const example = (name) => fs.readFileSync(path.join(here, "..", "examples", name), "utf8");
+
+test("counter example compiles to a complete HTML document", () => {
+  const source = example("counter.kalm");
+  const result = compile(source);
+
+  assert.match(result.html, /<!doctype html>/i);
+  assert.match(result.html, /<title>Kalm Counter<\/title>/);
+  assert.match(result.html, /\.count/);
+  assert.match(result.html, /Dew\.h\("div", \{class: \["count"\]\}/);
+  assert.match(result.html, /S\.count \+= amount/);
+  assert.match(result.html, /__kalmApp\.mount\("#app"\)/);
+
+  // The generated inline script must be syntactically valid JavaScript.
+  const script = result.html.match(/<script>([\s\S]*)<\/script>/)[1];
+  assert.doesNotThrow(() => new vm.Script(script));
+});
+
+test("all examples compile and emit valid script syntax", () => {
+  for (const file of ["counter.kalm", "tasks.kalm", "calculator.kalm", "fibonacci.kalm"]) {
+    const result = compile(example(file));
+    const script = result.html.match(/<script>([\s\S]*)<\/script>/)[1];
+    assert.doesNotThrow(() => new vm.Script(script), `${file} should emit valid JS`);
+    assert.ok(result.html.includes("</html>"));
+  }
+});
+
+test("check reports program shape", () => {
+  const stats = check(example("tasks.kalm"));
+  assert.equal(stats.ok, true);
+  assert.equal(stats.title, "Kalm Tasks");
+  assert.equal(stats.stateCount, 4);
+  assert.ok(stats.functionCount >= 6);
+});
+
+test("strings interpolate state and expressions", () => {
+  const result = compile(`
+app "T"
+state
+  name = "Ada"
+view
+  p "Hello {name + '!'}"
+`);
+  assert.match(result.js, /Hello \$\{\(S\.name \+ "!"\)\}/);
+});
+
+test("view loops and conditionals compile to runtime helpers", () => {
+  const result = compile(`
+app "T"
+state
+  items = [1, 2]
+  show = true
+view
+  if show
+    ul
+      for item, index in items
+        li key=item "{index}:{item}"
+  else
+    p "empty"
+`);
+
+  assert.match(result.js, /Dew\.when\(S\.show/);
+  assert.match(result.js, /Dew\.each\(S\.items, \(item, index\)/);
+  assert.match(result.js, /key: item/);
+});
+
+test("functions compile state assignment and local variables", () => {
+  const result = compile(`
+app "T"
+state
+  total = 0
+fn add(values)
+  let sum = 0
+  for value in values
+    sum += value
+  total = sum
+`);
+
+  assert.match(result.js, /function add\(values\)/);
+  assert.match(result.js, /let sum = 0;/);
+  assert.match(result.js, /for \(const value of values\)/);
+  assert.match(result.js, /S\.total = sum;/);
+});
+
+test("parser rejects unknown top-level lines with a line number", () => {
+  assert.throws(
+    () => parseSource(`app "X"\n\nbanana\n`),
+    (error) => error.line === 3 && /top-level/.test(error.message)
+  );
+});
+
+test("parser rejects malformed assignment targets", () => {
+  assert.throws(
+    () => compile(`app "X"\nview\n  p "x"\nfn f\n  1 + 2 = 3\n`),
+    /left side of an assignment/
+  );
+});
+
+test("CSS indentation is converted to CSS rules", () => {
+  const result = compile(`
+app "X"
+style
+  .card
+    color: red
+    &:hover
+      color: blue
+view
+  .card "x"
+`);
+
+  assert.match(result.css, /\.card \{/);
+  assert.match(result.css, /color: red;/);
+  assert.match(result.css, /&:hover \{/);
+  assert.match(result.css, /color: blue;/);
+});

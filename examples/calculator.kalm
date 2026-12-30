@@ -1,0 +1,172 @@
+app "Kalm Calculator"
+
+state
+  display = "0"
+  previous = null
+  operator = null
+  overwrite = true
+
+style
+  *
+    box-sizing: border-box
+  body
+    margin: 0
+    min-height: 100vh
+    display: grid
+    place-items: center
+    padding: 20px
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif
+    background: linear-gradient(145deg, #101828, #344054)
+    color: white
+  .calculator
+    width: min(94vw, 380px)
+    padding: 20px
+    border-radius: 32px
+    background: rgba(16, 24, 40, 0.82)
+    border: 1px solid rgba(255, 255, 255, 0.12)
+    box-shadow: 0 35px 100px rgba(0, 0, 0, 0.45)
+  .brand
+    display: flex
+    justify-content: space-between
+    align-items: center
+    padding: 4px 6px 14px
+    color: #98a2b3
+    font-size: 13px
+    font-weight: 700
+    letter-spacing: 0.12em
+    text-transform: uppercase
+  .screen
+    min-height: 112px
+    display: flex
+    align-items: end
+    justify-content: end
+    padding: 18px
+    margin-bottom: 16px
+    border-radius: 22px
+    background: #0b1220
+    border: 1px solid rgba(255, 255, 255, 0.08)
+    font-size: clamp(42px, 12vw, 58px)
+    font-weight: 750
+    letter-spacing: -0.05em
+    overflow: hidden
+    white-space: nowrap
+  .keys
+    display: grid
+    grid-template-columns: repeat(4, 1fr)
+    gap: 10px
+  button
+    height: 62px
+    border: 0
+    border-radius: 19px
+    font: inherit
+    font-size: 23px
+    font-weight: 700
+    color: white
+    background: #344054
+    cursor: pointer
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px rgba(0, 0, 0, 0.18)
+    transition: transform 120ms ease, filter 120ms ease
+  button:hover
+    filter: brightness(1.16)
+  button:active
+    transform: scale(0.96)
+  button.light
+    background: #667085
+  button.op
+    background: #f79009
+    color: #1d1200
+  button.equals
+    background: #12b76a
+    color: #052e1c
+  button.zero
+    grid-column: span 2
+
+view
+  main.calculator
+    .brand
+      span "Kalm Calc"
+      span "fast UI"
+    .screen "{display}"
+    .keys
+      button.light "C" @click clearAll()
+      button.light "±" @click toggleSign()
+      button.light "%" @click percent()
+      button.op "÷" @click choose("/")
+
+      button "7" @click inputDigit("7")
+      button "8" @click inputDigit("8")
+      button "9" @click inputDigit("9")
+      button.op "×" @click choose("*")
+
+      button "4" @click inputDigit("4")
+      button "5" @click inputDigit("5")
+      button "6" @click inputDigit("6")
+      button.op "−" @click choose("-")
+
+      button "1" @click inputDigit("1")
+      button "2" @click inputDigit("2")
+      button "3" @click inputDigit("3")
+      button.op "+" @click choose("+")
+
+      button.zero "0" @click inputDigit("0")
+      button "." @click inputDot()
+      button.equals "=" @click equals()
+
+fn inputDigit(digit)
+  if overwrite or display == "0"
+    display = digit
+    overwrite = false
+  else
+    display += digit
+
+fn inputDot
+  if overwrite
+    display = "0."
+    overwrite = false
+  else if not display.includes(".")
+    display += "."
+
+fn choose(nextOperator)
+  if operator != null and not overwrite
+    equals()
+  previous = parseFloat(display)
+  operator = nextOperator
+  overwrite = true
+
+fn equals
+  let value = parseFloat(display)
+  if operator == "+"
+    value = previous + value
+  else if operator == "-"
+    value = previous - value
+  else if operator == "*"
+    value = previous * value
+  else if operator == "/"
+    if value == 0
+      display = "Error"
+      operator = null
+      previous = null
+      overwrite = true
+      return
+    value = previous / value
+
+  display = formatNumber(value)
+  operator = null
+  previous = null
+  overwrite = true
+
+fn clearAll
+  display = "0"
+  previous = null
+  operator = null
+  overwrite = true
+
+fn toggleSign
+  display = String(-parseFloat(display))
+
+fn percent
+  display = formatNumber(parseFloat(display) / 100)
+
+fn formatNumber(value)
+  let rounded = Math.round(value * 1000000000000) / 1000000000000
+  return String(rounded)

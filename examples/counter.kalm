@@ -1,0 +1,94 @@
+app "Kalm Counter"
+
+state
+  count = 0
+  step = 1
+
+style
+  *
+    box-sizing: border-box
+  body
+    margin: 0
+    min-height: 100vh
+    display: grid
+    place-items: center
+    padding: 24px
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif
+    background: radial-gradient(circle at 50% 0%, #243b8f 0%, #0b1024 58%, #050713 100%)
+    color: #f4f7ff
+  .card
+    width: min(92vw, 430px)
+    padding: 34px
+    border: 1px solid rgba(255, 255, 255, 0.14)
+    border-radius: 30px
+    background: rgba(255, 255, 255, 0.08)
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42)
+    text-align: center
+    backdrop-filter: blur(18px)
+  h1
+    margin: 0 0 6px
+    font-size: 32px
+    letter-spacing: -0.03em
+  .sub
+    margin: 0
+    color: #b9c6f2
+  .count
+    margin: 22px 0 18px
+    font-size: 84px
+    line-height: 1
+    font-weight: 850
+    letter-spacing: -0.06em
+    color: #7cf5ff
+    text-shadow: 0 0 34px rgba(124, 245, 255, 0.35)
+  .row
+    display: flex
+    gap: 10px
+    justify-content: center
+    flex-wrap: wrap
+    margin-top: 12px
+  button
+    font: inherit
+    font-weight: 750
+    border: 0
+    border-radius: 15px
+    padding: 12px 18px
+    background: #7cf5ff
+    color: #06202a
+    cursor: pointer
+    box-shadow: 0 8px 22px rgba(124, 245, 255, 0.22)
+    transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease
+  button:hover
+    transform: translateY(-2px)
+    filter: brightness(1.07)
+    box-shadow: 0 12px 28px rgba(124, 245, 255, 0.32)
+  button:active
+    transform: translateY(0) scale(0.98)
+  button.secondary
+    background: rgba(255, 255, 255, 0.14)
+    color: #f4f7ff
+    box-shadow: none
+  .step
+    margin: 20px 0 0
+    color: #c8d3fa
+    font-size: 14px
+
+view
+  main.card
+    h1 "Kalm Counter"
+    p.sub "One small state object, one reactive page."
+    div.count "{count}"
+    .row
+      button "−" @click change(-step)
+      button "+" @click change(step)
+      button.secondary "Reset" @click reset()
+    p.step "Step {step} · next value {count + step}"
+    .row
+      button.secondary "Step 1" @click step = 1
+      button.secondary "Step 5" @click step = 5
+
+fn change(amount)
+  count += amount
+
+fn reset
+  count = 0
+  step = 1

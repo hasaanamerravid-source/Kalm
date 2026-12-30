@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kalm Playground</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237cf5ff'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%2306101d'%3EK%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./playground.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">K</div>
+      <div>
+        <strong>Kalm</strong>
+        <span>browser-first language playground</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <label class="example-picker">
+        <span>Example</span>
+        <select id="exampleSelect" aria-label="Load an example">
+          <option value="counter">Counter</option>
+          <option value="tasks">Tasks</option>
+          <option value="calculator">Calculator</option>
+          <option value="fibonacci">Fast Fibonacci</option>
+        </select>
+      </label>
+      <button id="runButton" class="primary" type="button">Run</button>
+      <button id="downloadButton" type="button">Download HTML</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="editor-pane" aria-label="Kalm source editor">
+      <div class="pane-title">
+        <span>source.kalm</span>
+        <span id="statusPill" class="status">ready</span>
+      </div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Kalm source code"></textarea>
+      <pre id="errorPanel" class="error" hidden></pre>
+    </section>
+
+    <section class="preview-pane" aria-label="Compiled output preview">
+      <div class="pane-title">
+        <span>live output</span>
+        <span class="hint">sandboxed iframe</span>
+      </div>
+      <iframe id="preview" title="Kalm app preview" sandbox="allow-scripts"></iframe>
+    </section>
+  </main>
+
+  <script type="module" src="./playground.js"></script>
+</body>
+</html>
