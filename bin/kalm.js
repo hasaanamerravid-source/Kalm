@@ -15,6 +15,7 @@ const HELP = `Kalm 0.1.0 — a calm, browser-first language
 Usage:
   kalm build <file.kalm> [options]
   kalm check <file.kalm>
+  kalm editor [--port 4321] [--host 127.0.0.1]
   kalm playground [--port 4321] [--host 127.0.0.1]
   kalm help
 
@@ -169,9 +170,10 @@ async function runPlayground(options) {
     try {
       const url = new URL(request.url, `http://${options.host}:${options.port}`);
       let pathname = decodeURIComponent(url.pathname);
+      const entry = options.entry || "/playground/";
 
       if (pathname === "/") {
-        response.writeHead(302, { Location: "/playground/" });
+        response.writeHead(302, { Location: entry });
         response.end();
         return;
       }
@@ -218,8 +220,11 @@ async function runPlayground(options) {
   });
 
   server.listen(options.port, options.host, () => {
-    console.log("Kalm playground is running:");
-    console.log(`  http://${options.host}:${options.port}/`);
+    const entry = options.entry || "/playground/";
+    console.log("Kalm server is running:");
+    console.log(`  editor:     http://${options.host}:${options.port}/editor/`);
+    console.log(`  playground: http://${options.host}:${options.port}/playground/`);
+    console.log(`  entry:      http://${options.host}:${options.port}${entry}`);
     console.log("Press Ctrl+C to stop.");
   });
 }
@@ -242,6 +247,10 @@ async function main() {
   } else if (command === "check") {
     await runCheck(positional);
   } else if (command === "playground" || command === "serve") {
+    options.entry = "/playground/";
+    await runPlayground(options);
+  } else if (command === "editor" || command === "edit") {
+    options.entry = "/editor/";
     await runPlayground(options);
   } else {
     console.error(`Unknown command "${command}".\n`);

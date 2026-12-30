@@ -4,20 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Kalm Playground</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237cf5ff'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%2306101d'%3EK%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="../assets/kalm-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./playground.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="mark">K</div>
+    <a class="brand" href="../editor/index.html" aria-label="Open the Kalm editor">
+      <img src="../assets/kalm-mark.svg" alt="Kalm logo" class="brand-logo" />
       <div>
         <strong>Kalm</strong>
         <span>browser-first language playground</span>
       </div>
-    </div>
+    </a>
 
     <div class="actions">
+      <a class="header-link" href="../editor/index.html">Basic Editor</a>
       <label class="example-picker">
         <span>Example</span>
         <select id="exampleSelect" aria-label="Load an example">

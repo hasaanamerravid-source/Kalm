@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/kalm-mark.svg" width="104" alt="Kalm logo" />
+</p>
+
 # Kalm
 
 **Kalm is a tiny, calm, browser-first programming language.**
@@ -53,9 +57,13 @@ fn reset
 Requirements: Node.js 20 or newer.
 
 ```bash
-# Run the browser playground
+# Run the simple Kalm code editor
+npm run editor
+# open http://127.0.0.1:4321/editor/
+
+# Or run the playground with live preview
 npm run playground
-# open http://127.0.0.1:4321/
+# open http://127.0.0.1:4321/playground/
 
 # Build all examples
 npm run build
@@ -85,13 +93,39 @@ src/codegen.js           CSS and JavaScript generation
 src/wasm.js              Experimental fast-function WebAssembly backend
 src/runtime.js           Embedded reactive virtual-DOM runtime
 src/compiler.js          Public compile() API and HTML wrapper
+editor/                  Simple Kalm-only code editor with highlighting
 playground/              Browser editor and live preview
+assets/                  Logo and brand assets
 examples/                Counter, tasks, calculator, and WASM Fibonacci examples
 bench/                   CPU benchmark and Rust reference
 test/                    Compiler, WASM, and jsdom browser-runtime tests
 SYNTAX.md                Full syntax reference
 PERFORMANCE.md           Performance model and honest Rust comparison
 ```
+
+## Basic Kalm editor
+
+The repository includes a small dependency-free editor at
+[`editor/index.html`](editor/index.html). It is intentionally basic and focused
+only on Kalm:
+
+- Kalm syntax highlighting
+- line numbers and cursor position
+- Tab and block-aware Enter indentation
+- open/save `.kalm` files
+- autosave to the browser
+- **Run in browser** compiles the current buffer and opens the generated HTML
+
+Start it with:
+
+```bash
+npm run editor
+```
+
+Then open <http://127.0.0.1:4321/editor/>.
+
+The playground remains available at <http://127.0.0.1:4321/playground/> and adds
+a live preview beside the source.
 
 ## How it works
 
