@@ -166,6 +166,10 @@ Kalm is a working prototype and learning project. The syntax and generated
 output are tested, but the language is not yet production-ready. The current
 focus is clarity, a complete edit→compile→run loop, and a small readable codebase.
 
+GitHub Linguist does not know Kalm yet, so `.gitattributes` maps `.kalm` files to
+Python for GitHub language statistics and basic highlighting. Generated example
+HTML files are marked as generated so they do not skew the language bar.
+
 ## License
 
 MIT
