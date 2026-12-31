@@ -6,6 +6,8 @@
 
 **Kalm is a tiny, calm, browser-first programming language.**
 
+🌐 **Website:** <https://hasaanamerravid-source.github.io/Kalm/>
+
 It puts structure, styling, reactive state, and behavior in one readable
 `.kalm` file and compiles to a single standalone HTML file. The syntax is
 indentation-based like Python, but it is smaller and aimed directly at browsers:

@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="generator" content="Kalm 0.1.0" />
+  <title>Kalm Tasks</title>
+  <style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 40px 16px;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+  background: #f4f7fb;
+  color: #172033;
+}
+
+.app {
+  width: min(100%, 680px);
+  margin: 0 auto;
+}
+
+header.top {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(34px, 7vw, 56px);
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+}
+
+.meta {
+  margin: 8px 0 0;
+  color: #667085;
+}
+
+.panel {
+  background: white;
+  border: 1px solid #e4e9f2;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 24px 70px rgba(23, 32, 51, 0.10);
+}
+
+form.add {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  width: 100%;
+  font: inherit;
+  border: 1px solid #d7deea;
+  border-radius: 15px;
+  padding: 13px 15px;
+  outline: none;
+  background: #fbfcff;
+  color: #172033;
+}
+
+input:focus {
+  border-color: #5b7cfa;
+  box-shadow: 0 0 0 4px rgba(91, 124, 250, 0.14);
+}
+
+button {
+  font: inherit;
+  font-weight: 750;
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: #172033;
+  color: white;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, opacity 140ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  background: #28365a;
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+button.ghost {
+  background: #eef2fb;
+  color: #344054;
+}
+
+button.active {
+  background: #5b7cfa;
+  color: white;
+}
+
+button.delete {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #98a2b3;
+  font-size: 22px;
+  line-height: 1;
+}
+
+button.delete:hover {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 6px;
+}
+
+ul.list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+li.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #edf1f7;
+  border-radius: 16px;
+  background: #fbfcff;
+}
+
+li.task.done span.title {
+  color: #98a2b3;
+  text-decoration: line-through;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #5b7cfa;
+}
+
+span.title {
+  font-weight: 600;
+}
+
+.empty {
+  margin: 18px 0 6px;
+  padding: 28px;
+  text-align: center;
+  color: #667085;
+  border: 1px dashed #cbd5e5;
+  border-radius: 18px;
+  background: #fbfcff;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: #667085;
+  font-size: 14px;
+}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+"use strict";
+
+const Dew = (function dewRuntime() {
+  "use strict";
+
+  /* ----------------------------- vdom helpers ---------------------------- */
+
+  function isVNode(value) {
+    return value !== null && typeof value === "object" && typeof value.type === "string";
+  }
+
+  function flatten(input, output) {
+    const out = output || [];
+
+    for (const item of input) {
+      if (item === null || item === undefined || item === true || item === false) continue;
+
+      if (Array.isArray(item)) {
+        flatten(item, out);
+      } else if (isVNode(item)) {
+        out.push(item);
+      } else {
+        out.push({
+          type: "#text",
+          props: {},
+          children: [],
+          value: String(item),
+        });
+      }
+    }
+
+    return out;
+  }
+
+  function h(type, props, ...children) {
+    const normalizedProps = props || {};
+    return {
+      type,
+      props: normalizedProps,
+      children: flatten(children),
+      key: normalizedProps.key == null ? null : normalizedProps.key,
+      el: null,
+    };
+  }
+
+  function each(list, renderItem) {
+    if (!Array.isArray(list)) return [];
+    return list.map(renderItem);
+  }
+
+  function when(condition, renderThen, renderElse) {
+    if (condition) return renderThen();
+    return renderElse ? renderElse() : null;
+  }
+
+  // Common bubbling events are handled by one root listener per type instead
+  // of one listener per element. Less memory and faster list construction.
+  const DELEGATED_EVENTS = new Set([
+    "click",
+    "dblclick",
+    "input",
+    "change",
+    "submit",
+    "keydown",
+    "keyup",
+    "keypress",
+    "mousedown",
+    "mouseup",
+    "pointerdown",
+    "pointerup",
+  ]);
+
+  /* ------------------------------ reactivity ----------------------------- */
+
+  const reactiveCache = new WeakMap();
+
+  function reactive(value, onChange) {
+    if (value === null || typeof value !== "object") return value;
+
+    const cached = reactiveCache.get(value);
+    if (cached) return cached;
+
+    const proxy = new Proxy(value, {
+      get(target, key, receiver) {
+        if (key === "__dewRaw") return target;
+        const result = Reflect.get(target, key, receiver);
+        if (result !== null && typeof result === "object") {
+          return reactive(result, onChange);
+        }
+        return result;
+      },
+
+      set(target, key, newValue, receiver) {
+        const oldValue = target[key];
+        let valueToStore = newValue;
+
+        if (newValue !== null && typeof newValue === "object" && newValue.__dewRaw) {
+          valueToStore = newValue.__dewRaw;
+        }
+
+        const result = Reflect.set(target, key, valueToStore, receiver);
+        if (!Object.is(oldValue, valueToStore)) onChange();
+        return result;
+      },
+
+      deleteProperty(target, key) {
+        const result = Reflect.deleteProperty(target, key);
+        onChange();
+        return result;
+      },
+    });
+
+    reactiveCache.set(value, proxy);
+    return proxy;
+  }
+
+  /* --------------------------------- dom --------------------------------- */
+
+  function classString(value) {
+    if (!value && value !== 0) return "";
+
+    if (Array.isArray(value)) {
+      return value.map(classString).filter(Boolean).join(" ");
+    }
+
+    if (typeof value === "object") {
+      return Object.keys(value)
+        .filter((key) => value[key])
+        .join(" ");
+    }
+
+    return String(value);
+  }
+
+  function setEvent(el, eventName, handler) {
+    if (!el.__dewEvents) el.__dewEvents = new Map();
+    const events = el.__dewEvents;
+    const existing = events.get(eventName);
+
+    if (DELEGATED_EVENTS.has(eventName)) {
+      if (typeof handler === "function") {
+        if (existing) {
+          existing.handler = handler;
+        } else {
+          events.set(eventName, { handler, delegated: true });
+        }
+      } else if (existing) {
+        events.delete(eventName);
+      }
+      return;
+    }
+
+    if (existing) {
+      if (typeof handler === "function") {
+        // The listener stays stable across renders; only the closure changes.
+        existing.handler = handler;
+        return;
+      }
+
+      el.removeEventListener(eventName, existing.invoker);
+      events.delete(eventName);
+      return;
+    }
+
+    if (typeof handler === "function") {
+      const record = {
+        handler,
+        invoker(event) {
+          if (eventName === "submit") event.preventDefault();
+          return record.handler(event);
+        },
+      };
+
+      events.set(eventName, record);
+      el.addEventListener(eventName, record.invoker);
+    }
+  }
+
+  function setProp(el, key, value) {
+    if (key === "key" || key === "children") return;
+
+    if (key.length > 2 && key.slice(0, 2) === "on") {
+      setEvent(el, key.slice(2).toLowerCase(), typeof value === "function" ? value : null);
+      return;
+    }
+
+    if (key === "class" || key === "className") {
+      el.className = classString(value);
+      return;
+    }
+
+    if (key === "style") {
+      if (typeof value === "string") {
+        el.style.cssText = value;
+      } else if (value && typeof value === "object") {
+        Object.assign(el.style, value);
+      }
+      return;
+    }
+
+    if (key === "value") {
+      const next = value == null ? "" : String(value);
+      if (el.value !== next) el.value = next;
+      return;
+    }
+
+    if (key === "checked") {
+      el.checked = Boolean(value);
+      return;
+    }
+
+    if (key === "selected") {
+      el.selected = Boolean(value);
+      return;
+    }
+
+    if (key === "htmlFor") {
+      el.htmlFor = value == null ? "" : String(value);
+      return;
+    }
+
+    if (typeof value === "boolean") {
+      if (key in el) {
+        try {
+          el[key] = value;
+        } catch (_) {
+          /* Some properties are read-only; attributes still work. */
+        }
+      }
+      if (value) el.setAttribute(key, "");
+      else el.removeAttribute(key);
+      return;
+    }
+
+    if (value === null || value === undefined || value === false) {
+      el.removeAttribute(key);
+      return;
+    }
+
+    el.setAttribute(key, String(value));
+  }
+
+  function patchProps(el, oldProps, newProps) {
+    const old = oldProps || {};
+    const next = newProps || {};
+
+    for (const key of Object.keys(old)) {
+      if (key === "key") continue;
+      if (!(key in next)) setProp(el, key, null);
+    }
+
+    for (const key of Object.keys(next)) {
+      if (key === "key") continue;
+      if (!Object.is(old[key], next[key])) setProp(el, key, next[key]);
+    }
+
+    // Form controls can change in the DOM before the next render. Always
+    // reconcile their current value; setProp avoids touching an unchanged
+    // value, which preserves the caret while typing.
+    if (Object.prototype.hasOwnProperty.call(next, "value")) {
+      setProp(el, "value", next.value);
+    }
+    if (Object.prototype.hasOwnProperty.call(next, "checked")) {
+      setProp(el, "checked", next.checked);
+    }
+  }
+
+  function createDom(vnode) {
+    if (vnode.type === "#text") {
+      vnode.el = document.createTextNode(vnode.value == null ? "" : String(vnode.value));
+      return vnode.el;
+    }
+
+    const el = document.createElement(vnode.type);
+    vnode.el = el;
+
+    for (const child of vnode.children) {
+      el.appendChild(createDom(child));
+    }
+
+    patchProps(el, {}, vnode.props);
+    return el;
+  }
+
+  function patch(oldVNode, newVNode, parent) {
+    if (!oldVNode) {
+      const el = createDom(newVNode);
+      parent.appendChild(el);
+      newVNode.el = el;
+      return;
+    }
+
+    if (!newVNode) {
+      if (oldVNode.el && oldVNode.el.parentNode === parent) {
+        parent.removeChild(oldVNode.el);
+      }
+      return;
+    }
+
+    if (oldVNode.type !== newVNode.type) {
+      const newEl = createDom(newVNode);
+      if (oldVNode.el && oldVNode.el.parentNode === parent) {
+        parent.replaceChild(newEl, oldVNode.el);
+      } else {
+        parent.appendChild(newEl);
+      }
+      newVNode.el = newEl;
+      return;
+    }
+
+    if (newVNode.type === "#text") {
+      newVNode.el = oldVNode.el;
+      if (oldVNode.value !== newVNode.value) {
+        oldVNode.el.nodeValue = newVNode.value == null ? "" : String(newVNode.value);
+      }
+      return;
+    }
+
+    const el = oldVNode.el;
+    newVNode.el = el;
+
+    patchChildren(el, oldVNode.children, newVNode.children);
+    patchProps(el, oldVNode.props, newVNode.props);
+  }
+
+  function sameKind(a, b) {
+    return a && b && a.type === b.type && (a.key == null) === (b.key == null);
+  }
+
+  function patchChildren(parent, oldChildren, newChildren) {
+    const oldList = oldChildren || [];
+    const newList = newChildren || [];
+    const oldKeyed = new Map();
+
+    for (const child of oldList) {
+      if (child && child.key != null) oldKeyed.set(child.key, child);
+    }
+
+    const reused = new Set();
+    const newElements = [];
+
+    for (let i = 0; i < newList.length; i++) {
+      const nextChild = newList[i];
+      let oldChild = null;
+
+      if (nextChild.key != null && oldKeyed.has(nextChild.key)) {
+        oldChild = oldKeyed.get(nextChild.key);
+      } else if (i < oldList.length && sameKind(oldList[i], nextChild)) {
+        oldChild = oldList[i];
+      }
+
+      if (oldChild) {
+        patch(oldChild, nextChild, parent);
+        reused.add(oldChild);
+      } else {
+        createDom(nextChild);
+      }
+
+      newElements.push(nextChild.el);
+    }
+
+    for (const oldChild of oldList) {
+      if (!reused.has(oldChild) && oldChild.el && oldChild.el.parentNode === parent) {
+        parent.removeChild(oldChild.el);
+      }
+    }
+
+    for (let i = 0; i < newElements.length; i++) {
+      const element = newElements[i];
+      if (!element) continue;
+      const reference = parent.childNodes[i] || null;
+      if (element !== reference) parent.insertBefore(element, reference);
+    }
+  }
+
+  /* --------------------------------- app --------------------------------- */
+
+  function createApp(render) {
+    let container = null;
+    let oldChildren = [];
+    let queued = false;
+    let delegationAttached = false;
+
+    function delegatedDispatch(event) {
+      const type = event.type;
+      let node = event.target;
+
+      while (node && node !== container) {
+        const record = node.__dewEvents && node.__dewEvents.get(type);
+
+        if (record && typeof record.handler === "function") {
+          if (type === "submit") event.preventDefault();
+          record.handler(event);
+          if (event.cancelBubble) break;
+        }
+
+        node = node.parentNode;
+      }
+    }
+
+    function attachDelegation(root) {
+      if (delegationAttached) return;
+      for (const type of DELEGATED_EVENTS) {
+        root.addEventListener(type, delegatedDispatch);
+      }
+      delegationAttached = true;
+    }
+
+    function flush() {
+      queued = false;
+      if (!container) return;
+
+      const nextChildren = flatten([render()]);
+      patchChildren(container, oldChildren, nextChildren);
+      oldChildren = nextChildren;
+    }
+
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(flush);
+    }
+
+    return {
+      state(initialState) {
+        return reactive(initialState, schedule);
+      },
+
+      mount(target) {
+        container = typeof target === "string" ? document.querySelector(target) : target;
+        if (!container) {
+          throw new Error('Kalm could not find the mount element "' + target + '".');
+        }
+        attachDelegation(container);
+        flush();
+        return container;
+      },
+
+      refresh: flush,
+    };
+  }
+
+  return {
+    h,
+    each,
+    when,
+    create: createApp,
+    reactive,
+    flatten,
+  };
+})();
+const __kalmApp = Dew.create(render);
+const S = __kalmApp.state({
+  "tasks": [{"id": 1, "title": "Learn Kalm", "done": true}, {"id": 2, "title": "Build a tiny app", "done": false}, {"id": 3, "title": "Ship it", "done": false}],
+  "draft": "",
+  "filter": "all",
+  "nextId": 4
+});
+
+function visibleTasks() {
+  let result = [];
+  for (const task of S.tasks) {
+    if ((S.filter === "all")) {
+      result.push(task);
+    } else {
+      if (((S.filter === "active") && (!task.done))) {
+        result.push(task);
+      } else {
+        if (((S.filter === "done") && task.done)) {
+          result.push(task);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function remainingCount() {
+  let count = 0;
+  for (const task of S.tasks) {
+    if ((!task.done)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function addTask() {
+  let title = S.draft.trim();
+  if ((title !== "")) {
+    S.tasks.push({"id": S.nextId, "title": title, "done": false});
+    S.nextId += 1;
+    S.draft = "";
+  }
+}
+
+function removeTask(id) {
+  let index = (-1);
+  for (const [i, task] of S.tasks.entries()) {
+    if ((task.id === id)) {
+      index = i;
+    }
+  }
+  if ((index >= 0)) {
+    S.tasks.splice(index, 1);
+  }
+}
+
+function clearDone() {
+  let kept = [];
+  for (const task of S.tasks) {
+    if ((!task.done)) {
+      kept.push(task);
+    }
+  }
+  S.tasks = kept;
+}
+
+function resetDemo() {
+  S.tasks = [{"id": 1, "title": "Learn Kalm", "done": true}, {"id": 2, "title": "Build a tiny app", "done": false}, {"id": 3, "title": "Ship it", "done": false}];
+  S.draft = "";
+  S.filter = "all";
+  S.nextId = 4;
+}
+
+function render() {
+  return [
+    Dew.h("main", {class: ["app"]}, [Dew.h("header", {class: ["top"]}, [Dew.h("div", {}, [Dew.h("h1", {}, ["Tasks"]), Dew.h("p", {class: ["meta"]}, [`${remainingCount()} remaining · ${S.tasks.length} total`])]), Dew.h("button", {onClick: (event) => {
+      clearDone();
+    }, class: ["ghost"]}, ["Clear done"])]), Dew.h("section", {class: ["panel"]}, [Dew.h("form", {onSubmit: (event) => {
+      addTask();
+    }, class: ["add"]}, [Dew.h("input", {value: S.draft, placeholder: "Add a task, then press Enter", onInput: (event) => {
+S.draft = event.target.value;
+    }}, []), Dew.h("button", {}, ["Add"])]), Dew.h("div", {class: ["filters"]}, [Dew.h("button", {onClick: (event) => {
+      S.filter = "all";
+    }, class: [((S.filter === "all") ? "active" : "")]}, ["All"]), Dew.h("button", {onClick: (event) => {
+      S.filter = "active";
+    }, class: [((S.filter === "active") ? "active" : "")]}, ["Active"]), Dew.h("button", {onClick: (event) => {
+      S.filter = "done";
+    }, class: [((S.filter === "done") ? "active" : "")]}, ["Done"])]), Dew.h("ul", {class: ["list"]}, [Dew.each(visibleTasks(), (task) => [Dew.h("li", {key: task.id, class: ["task", (task.done ? "done" : "")]}, [Dew.h("label", {class: ["check"]}, [Dew.h("input", {type: "checkbox", checked: task.done, onChange: (event) => {
+task.done = event.target.checked;
+    }}, []), Dew.h("span", {class: ["title"]}, [`${task.title}`])]), Dew.h("button", {"aria-label": "Delete task", onClick: (event) => {
+      removeTask(task.id);
+    }, class: ["delete"]}, ["×"])])])]), Dew.when((visibleTasks().length === 0), () => [Dew.h("p", {class: ["empty"]}, ["Nothing here yet. Add your first task above."])], () => []), Dew.h("div", {class: ["footer"]}, [Dew.h("span", {}, ["Kalm keeps the interface in sync automatically."]), Dew.h("button", {onClick: (event) => {
+      resetDemo();
+    }, class: ["ghost"]}, ["Reset demo"])])])])
+  ];
+}
+
+__kalmApp.mount("#app");
+if (typeof window !== "undefined") {
+  window.__kalm = {
+    S: S,
+    app: __kalmApp,
+    render: render,
+    functions: { visibleTasks: visibleTasks, remainingCount: remainingCount, addTask: addTask, removeTask: removeTask, clearDone: clearDone, resetDemo: resetDemo }
+  };
+}
+
+  </script>
+</body>
+</html>

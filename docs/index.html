@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kalm — a calm browser-first programming language</title>
+  <meta name="description" content="Kalm is a tiny indentation-based language for HTML, CSS, reactive state, and behavior in one file. It compiles to standalone HTML, CSS, JavaScript, and optional WebAssembly." />
+  <link rel="icon" href="assets/kalm-mark.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --ink: #111;
+      --sky: skyblue;
+      --sky-hover: #9ad8f0;
+      --paper: #fff;
+      --soft: #f5f9fc;
+      --cyan: #7cf5ff;
+      --dark: #0b1020;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 18px;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      background: var(--sky);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(100%, 900px);
+      margin: 0 auto;
+    }
+
+    section {
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      padding: 26px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 8px 0 4px;
+      font-family: "Comic Sans MS", "Segoe Print", "Bradley Hand", cursive;
+      font-size: clamp(42px, 9vw, 64px);
+      line-height: 1;
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      font-size: 22px;
+      text-align: center;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+
+    p { margin: 0 0 12px; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: inherit; }
+
+    .center { text-align: center; }
+
+    .logo {
+      display: block;
+      width: 104px;
+      height: 104px;
+      margin: 0 auto;
+    }
+
+    .lead {
+      max-width: 700px;
+      margin: 14px auto 18px;
+      font-size: 18px;
+    }
+
+    .small {
+      font-size: 13px;
+      opacity: 0.72;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    button, .btn {
+      display: inline-block;
+      margin: 4px;
+      padding: 9px 15px;
+      background: var(--sky);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 0;
+      font: inherit;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 140ms ease, transform 140ms ease;
+    }
+
+    button:hover, .btn:hover, button.active {
+      background: var(--sky-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn.dark {
+      background: var(--ink);
+      color: white;
+    }
+
+    .btn.dark:hover {
+      background: #26324d;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      display: block;
+      border: 2px solid var(--ink);
+      padding: 15px;
+      background: white;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a.card:hover {
+      background: var(--soft);
+    }
+
+    .card p {
+      margin: 6px 0 0;
+      font-size: 14px;
+    }
+
+    .card[hidden] { display: none; }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0;
+      margin: 8px 0 16px;
+      list-style: none;
+    }
+
+    .tags li {
+      border: 2px solid var(--ink);
+      padding: 4px 10px;
+      background: var(--soft);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .tags:last-child { margin-bottom: 0; }
+
+    pre.code {
+      margin: 0;
+      padding: 18px;
+      overflow: auto;
+      border: 2px solid var(--ink);
+      background: var(--dark);
+      color: #dce8ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+
+    .demo-frame {
+      display: block;
+      width: 100%;
+      height: 640px;
+      border: 2px solid var(--ink);
+      background: var(--dark);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 2px solid var(--ink);
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--soft);
+    }
+
+    .note {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-left: 6px solid var(--ink);
+      background: var(--soft);
+      font-size: 14px;
+    }
+
+    footer {
+      padding: 8px 0 24px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    footer a { font-weight: 900; }
+
+    @media (max-width: 640px) {
+      body { padding: 18px 10px; }
+      section { padding: 18px 14px; }
+      .lead { font-size: 16px; }
+      .demo-frame { height: 540px; }
+      table { font-size: 13px; }
+      th, td { padding: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="center">
+      <img class="logo" src="assets/kalm-mark.svg" alt="Kalm logo" />
+      <h1>Kalm</h1>
+      <p class="lead">
+        A calm, tiny, browser-first programming language. Write structure, style,
+        state, and behavior in one readable <strong>.kalm</strong> file, then compile
+        it to a standalone web page.
+      </p>
+      <p class="small">Indentation syntax · reactive HTML · static CSS · JavaScript or WebAssembly kernels</p>
+      <div class="actions">
+        <a class="btn dark" href="https://github.com/hasaanamerravid-source/Kalm" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="btn" href="examples/counter.html" target="_blank" rel="noopener">Live demo</a>
+        <a class="btn" href="#syntax">Syntax</a>
+        <a class="btn" href="#start">Get started</a>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2>What is Kalm?</h2>
+      <p>
+        Kalm is an experimental language for people who want to make small browser
+        apps without wiring together HTML, CSS, JSX, state libraries, and a large
+        build toolchain. Its syntax is inspired by Python’s indentation, but it is
+        smaller and focused entirely on the web.
+      </p>
+      <p>
+        A Kalm file has blocks for <code>app</code>, <code>state</code>,
+        <code>style</code>, <code>view</code>, and <code>fn</code>. The compiler
+        emits one self-contained HTML file that can be hosted anywhere.
+      </p>
+
+      <h3>What it is not</h3>
+      <p>
+        Kalm 0.1 is a prototype, not a replacement for TypeScript, React, or Rust.
+        The UI runtime compiles to small JavaScript; pure numeric
+        <code>fast fn</code> kernels can compile to WebAssembly.
+      </p>
+    </section>
+
+    <section id="syntax">
+      <h2>One calm file</h2>
+      <pre class="code"><code>app "Kalm Counter"
+
+state
+  count = 0
+
+style
+  body
+    font-family: system-ui, sans-serif
+    background: skyblue
+  button
+    border: 2px solid #111
+
+view
+  main.card
+    h1 "Count: {count}"
+    button "-" @click count -= 1
+    button "+" @click count += 1
+    button "Reset" @click reset()
+
+fn reset
+  count = 0</code></pre>
+      <div class="actions">
+        <a class="btn" href="https://github.com/hasaanamerravid-source/Kalm/blob/main/SYNTAX.md" target="_blank" rel="noreferrer">Full syntax guide</a>
+        <a class="btn" href="examples/counter.html" target="_blank" rel="noopener">Open counter demo</a>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>What Kalm gives you</h2>
+
+      <div class="center">
+        <button class="active" data-filter="all" type="button">All</button>
+        <button data-filter="language" type="button">Language</button>
+        <button data-filter="browser" type="button">Browser</button>
+        <button data-filter="speed" type="button">Speed</button>
+        <button data-filter="developer" type="button">Developer</button>
+      </div>
+
+      <br />
+
+      <div class="grid">
+        <article class="card" data-type="language">
+          <h3>Indentation-first syntax</h3>
+          <p>No required braces or semicolons. Blocks are created by indentation, like Python with fewer concepts.</p>
+        </article>
+
+        <article class="card" data-type="language">
+          <h3>HTML, CSS, and logic together</h3>
+          <p>Describe elements, CSS rules, reactive state, events, and functions in one <code>.kalm</code> file.</p>
+        </article>
+
+        <article class="card" data-type="browser">
+          <h3>Reactive browser runtime</h3>
+          <p>Mutate state and Kalm updates the DOM. Updates in one event are batched into a single render.</p>
+        </article>
+
+        <article class="card" data-type="browser">
+          <h3>Forms, lists, and conditionals</h3>
+          <p>Use <code>bind</code>, <code>if/else</code>, <code>for</code>, keys, event handlers, and interpolation.</p>
+        </article>
+
+        <article class="card" data-type="speed">
+          <h3>Delegated events and keyed diffs</h3>
+          <p>Common events use root delegation, and lists can reuse stable DOM nodes with keys.</p>
+        </article>
+
+        <article class="card" data-type="speed">
+          <h3>Optional WebAssembly</h3>
+          <p>Mark a pure numeric function <code>fast fn</code> to compile it to WASM, with a JavaScript fallback.</p>
+        </article>
+
+        <article class="card" data-type="developer">
+          <h3>Zero runtime dependencies</h3>
+          <p>The generated HTML embeds Kalm’s small runtime. No CDN, npm install, or framework download is needed to run it.</p>
+        </article>
+
+        <article class="card" data-type="developer">
+          <h3>CLI and playground</h3>
+          <p>Build and check files from the terminal, or use the browser playground with live preview.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="demo">
+      <h2>Live example</h2>
+      <iframe
+        class="demo-frame"
+        src="examples/counter.html"
+        title="Kalm counter example"
+        loading="lazy"
+      ></iframe>
+      <p class="center" style="margin-top: 12px;">
+        <a class="btn" href="examples/counter.html" target="_blank" rel="noopener">Open counter in its own tab</a>
+      </p>
+    </section>
+
+    <section id="examples">
+      <h2>More example apps</h2>
+      <div class="grid">
+        <a class="card" href="examples/tasks.html" target="_blank" rel="noopener">
+          <h3>Tasks</h3>
+          <p>Add, filter, complete, delete, and persist task state in the reactive UI.</p>
+        </a>
+        <a class="card" href="examples/calculator.html" target="_blank" rel="noopener">
+          <h3>Calculator</h3>
+          <p>A CSS-grid calculator with string state, arithmetic, and branch-heavy functions.</p>
+        </a>
+        <a class="card" href="examples/fibonacci.html" target="_blank" rel="noopener">
+          <h3>Fast Fibonacci</h3>
+          <p>A recursive numeric kernel compiled from Kalm to WebAssembly.</p>
+        </a>
+        <a class="card" href="https://github.com/hasaanamerravid-source/Kalm/tree/main/examples" target="_blank" rel="noreferrer">
+          <h3>View source</h3>
+          <p>Read the original <code>.kalm</code> files and generated HTML on GitHub.</p>
+        </a>
+      </div>
+    </section>
+
+    <section id="performance">
+      <h2>Performance model</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Part of Kalm</th>
+            <th>Compiles to</th>
+            <th>Best use</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Views, forms, state, lists</td>
+            <td>Small JavaScript virtual-DOM runtime</td>
+            <td>Dashboards, todos, forms, landing pages, and small tools</td>
+          </tr>
+          <tr>
+            <td><code>fast fn</code> numeric kernels</td>
+            <td>WebAssembly</td>
+            <td>Recursion, math, simulations, and CPU-heavy loops</td>
+          </tr>
+          <tr>
+            <td>Styles</td>
+            <td>Static CSS</td>
+            <td>Responsive layouts, hover states, grids, and animations</td>
+          </tr>
+          <tr>
+            <td>Deployment output</td>
+            <td>One standalone HTML file</td>
+            <td>GitHub Pages, static hosts, local files, and offline demos</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">
+        Browser apps are usually dominated by DOM layout, style, painting, input, and network work.
+        Kalm avoids framework overhead and offers WASM for hot numeric code, but it does not claim
+        that every dynamic UI program is automatically as fast as optimized Rust.
+      </p>
+    </section>
+
+    <section id="start">
+      <h2>Get started</h2>
+      <pre class="code"><code>git clone https://github.com/hasaanamerravid-source/Kalm.git
+cd Kalm
+npm install
+
+# Start the live playground
+npm run playground
+
+# Build an example to standalone HTML
+node bin/kalm.js build examples/counter.kalm</code></pre>
+
+      <h3 style="margin-top: 18px;">Useful commands</h3>
+      <ul class="tags">
+        <li>npm test</li>
+        <li>npm run build</li>
+        <li>npm run playground</li>
+        <li>npm run bench:cpu</li>
+        <li>npm run bench:render</li>
+        <li>node bin/kalm.js check app.kalm</li>
+      </ul>
+
+      <div class="actions">
+        <a class="btn dark" href="https://github.com/hasaanamerravid-source/Kalm" target="_blank" rel="noreferrer">Open GitHub repo</a>
+        <a class="btn" href="https://github.com/hasaanamerravid-source/Kalm/issues" target="_blank" rel="noreferrer">Report an issue</a>
+      </div>
+    </section>
+
+    <footer>
+      Kalm · MIT License ·
+      <a href="https://github.com/hasaanamerravid-source/Kalm" target="_blank" rel="noreferrer">source on GitHub</a>
+    </footer>
+  </main>
+
+  <script>
+    const buttons = document.querySelectorAll("button[data-filter]");
+    const cards = document.querySelectorAll(".card[data-type]");
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const filter = button.dataset.filter;
+
+        buttons.forEach((other) => other.classList.remove("active"));
+        button.classList.add("active");
+
+        cards.forEach((card) => {
+          card.hidden = filter !== "all" && card.dataset.type !== filter;
+        });
+      });
+    });
+  </script>
+</body>
+</html>
