@@ -61,26 +61,15 @@ function f64Constant(value) {
   return [OP.F64_CONST, ...new Uint8Array(buffer)];
 }
 
-function collectLetNames(statements, names = []) {
-  for (const statement of statements || []) {
-    if (!statement) continue;
-    if (statement.type === "let" && !names.includes(statement.name)) names.push(statement.name);
-    if (statement.consequent) collectLetNames(statement.consequent, names);
-    if (statement.alternate) collectLetNames(statement.alternate, names);
-    if (statement.body) collectLetNames(statement.body, names);
-  }
-  return names;
-}
-
 class WasmFunctionCompiler {
   constructor(fn, functionIndex) {
     this.fn = fn;
     this.functionIndex = functionIndex;
-    this.localNames = collectLetNames(fn.body);
-    this.localIndex = new Map();
+    this.paramCount = fn.params.length;
+    this.extraLocalCount = 0;
+    this.scopes = [new Map()];
 
-    fn.params.forEach((name, index) => this.localIndex.set(name, index));
-    this.localNames.forEach((name, index) => this.localIndex.set(name, fn.params.length + index));
+    fn.params.forEach((name, index) => this.scopes[0].set(name, index));
 
     this.controls = [];
     this.code = [];
@@ -95,6 +84,32 @@ class WasmFunctionCompiler {
 
   emit(...bytes) {
     this.code.push(...bytes);
+  }
+
+  pushScope() {
+    this.scopes.push(new Map());
+  }
+
+  popScope() {
+    this.scopes.pop();
+  }
+
+  resolveLocal(name) {
+    for (let i = this.scopes.length - 1; i >= 0; i--) {
+      if (this.scopes[i].has(name)) return this.scopes[i].get(name);
+    }
+    return null;
+  }
+
+  declareLocal(name, node) {
+    const scope = this.scopes[this.scopes.length - 1];
+    if (scope.has(name)) {
+      this.error(`Local "${name}" is already declared in this block.`, node);
+    }
+    const index = this.paramCount + this.extraLocalCount;
+    this.extraLocalCount += 1;
+    scope.set(name, index);
+    return index;
   }
 
   findLastControl(kind) {
@@ -119,7 +134,7 @@ class WasmFunctionCompiler {
         return "f64";
 
       case "identifier": {
-        const index = this.localIndex.get(node.value);
+        const index = this.resolveLocal(node.value);
         if (index == null) {
           this.error(`Fast function cannot access "${node.value}" because it is not a parameter or local.`, node);
         }
@@ -231,15 +246,25 @@ class WasmFunctionCompiler {
 
   compileStatement(statement) {
     switch (statement.type) {
-      case "let":
+      case "let": {
+        const index = this.declareLocal(statement.name, statement);
+        this.compileNumeric(statement.value);
+        this.emit(OP.LOCAL_SET, ...uleb(index));
+        return;
+      }
+
       case "assign": {
-        if (statement.type === "assign" && statement.op !== "=") {
+        if (statement.target && statement.target.type !== "identifier") {
+          this.error("Fast functions can only assign to local variables.", statement);
+        }
+
+        const name = statement.target.value;
+        const index = this.resolveLocal(name);
+        if (index == null) this.error(`Unknown local variable "${name}".`, statement);
+
+        if (statement.op !== "=") {
           // Desugar +=, -=, *=, /= into target = target op value.
           const operator = statement.op[0];
-          const target = statement.target;
-          const index = target.type === "identifier" ? this.localIndex.get(target.value) : null;
-          if (index == null) this.error("Fast assignment target must be a local variable.", statement);
-
           this.emit(OP.LOCAL_GET, ...uleb(index));
           this.compileNumeric(statement.value);
           const opcode = {
@@ -253,14 +278,6 @@ class WasmFunctionCompiler {
           this.emit(OP.LOCAL_SET, ...uleb(index));
           return;
         }
-
-        if (statement.target && statement.target.type !== "identifier") {
-          this.error("Fast functions can only assign to local variables.", statement);
-        }
-
-        const name = statement.type === "let" ? statement.name : statement.target.value;
-        const index = this.localIndex.get(name);
-        if (index == null) this.error(`Unknown local variable "${name}".`, statement);
 
         this.compileNumeric(statement.value);
         this.emit(OP.LOCAL_SET, ...uleb(index));
@@ -304,11 +321,15 @@ class WasmFunctionCompiler {
         this.compileCondition(statement.condition);
         this.emit(OP.IF, 0x40);
         this.controls.push("if");
+        this.pushScope();
         for (const child of statement.consequent) this.compileStatement(child);
+        this.popScope();
 
         if (statement.alternate && statement.alternate.length) {
           this.emit(OP.ELSE);
+          this.pushScope();
           for (const child of statement.alternate) this.compileStatement(child);
+          this.popScope();
         }
 
         this.emit(OP.END);
@@ -335,7 +356,9 @@ class WasmFunctionCompiler {
         this.emit(OP.I32_EQZ);
         this.emit(OP.BR_IF, 1);
 
+        this.pushScope();
         for (const child of statement.body) this.compileStatement(child);
+        this.popScope();
 
         this.emit(OP.BR, 0);
         this.emit(OP.END); // loop
@@ -361,8 +384,8 @@ class WasmFunctionCompiler {
     this.emit(...f64Constant(0));
     this.emit(OP.END);
 
-    const localGroup = this.localNames.length
-      ? [1, ...uleb(this.localNames.length), F64]
+    const localGroup = this.extraLocalCount
+      ? [1, ...uleb(this.extraLocalCount), F64]
       : [0];
 
     return [...localGroup, ...this.code];

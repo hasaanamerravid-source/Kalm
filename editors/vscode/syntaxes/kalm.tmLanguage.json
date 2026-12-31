@@ -21,7 +21,7 @@
       "patterns": [
         {
           "name": "comment.line.double-slash.kalm",
-          "match": "\\/\\/.*$"
+          "match": "^\\s*\\/\\/.*$"
         },
         {
           "name": "comment.line.number-sign.kalm",

@@ -45,6 +45,35 @@ fast fn sum(n)
   assert.equal(exports.sum(100), 5050);
 });
 
+test("block-scoped fast locals can shadow parameters safely", () => {
+  const exports = wasmExports(`
+app "W"
+fast fn f(x)
+  let sum = 0
+  if x > 0
+    let x = 10
+    sum = sum + x
+  sum = sum + x
+  return sum
+`);
+
+  assert.equal(exports.f(5), 15);
+});
+
+test("duplicate fast locals in one block are rejected", () => {
+  assert.throws(
+    () =>
+      wasmExports(`
+app "W"
+fast fn f()
+  let x = 1
+  let x = 2
+  return x
+`),
+    /already declared/
+  );
+});
+
 test("fast ternaries, break, and continue compile", () => {
   const exports = wasmExports(`
 app "W"

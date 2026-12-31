@@ -1,6 +1,32 @@
 import { KalmError } from "./errors.js";
 import { decodeString, isCommentLine, readQuotedString, tokenizeExpression } from "./lexer.js";
 
+const JAVASCRIPT_RESERVED = new Set([
+  "break", "case", "catch", "class", "const", "continue", "debugger", "default",
+  "delete", "do", "else", "export", "extends", "false", "finally", "for",
+  "function", "if", "import", "in", "instanceof", "let", "new", "null",
+  "return", "super", "switch", "this", "throw", "true", "try", "typeof",
+  "var", "void", "while", "with", "yield", "enum", "await", "async", "static",
+  "undefined", "NaN", "Infinity",
+]);
+
+// Names owned by the generated runtime. User bindings with these names would
+// shadow the generated state object or application handle.
+const KALM_RUNTIME_RESERVED = new Set(["S", "Dew", "__kalmApp"]);
+
+function assertBindingName(name, line, kind = "name") {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+    throw new KalmError(`"${name}" is not a valid ${kind}.`, line);
+  }
+  if (JAVASCRIPT_RESERVED.has(name) || KALM_RUNTIME_RESERVED.has(name)) {
+    throw new KalmError(
+      `"${name}" is reserved and cannot be used as a ${kind}.`,
+      line,
+      "Try a different name, for example countValue, itemIndex, or appState."
+    );
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Indentation tree                                                           */
 /* -------------------------------------------------------------------------- */
@@ -341,9 +367,7 @@ export function parseStatement(input, line = null) {
       throw new KalmError("A let statement needs a name and value, for example: let total = 0", line);
     }
     const name = equals.left.trim();
-    if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
-      throw new KalmError(`"${name}" is not a valid variable name.`, line);
-    }
+    assertBindingName(name, line, "variable name");
     return {
       type: "let",
       name,
@@ -766,9 +790,7 @@ function parseStateDeclaration(text, line) {
   }
 
   const name = assignment.left.trim();
-  if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
-    throw new KalmError(`"${name}" is not a valid state name.`, line);
-  }
+  assertBindingName(name, line, "state name");
 
   return { name, value: parseExpression(assignment.right, line), line };
 }
@@ -780,6 +802,7 @@ function parseFunction(node) {
   if (!nameMatch) throw new KalmError("A function needs a name, for example: fn add(a, b)", node.line);
 
   const name = nameMatch[1];
+  assertBindingName(name, node.line, "function name");
   let parameterText = header.slice(name.length).trim();
 
   if (parameterText.startsWith("(")) {
@@ -795,9 +818,7 @@ function parseFunction(node) {
 
   const seenParams = new Set();
   for (const param of params) {
-    if (!/^[A-Za-z_$][\w$]*$/.test(param)) {
-      throw new KalmError(`"${param}" is not a valid parameter name.`, node.line);
-    }
+    assertBindingName(param, node.line, "parameter name");
     if (seenParams.has(param)) {
       throw new KalmError(`Parameter "${param}" is declared more than once in "${name}".`, node.line);
     }

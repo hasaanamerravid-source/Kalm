@@ -35,6 +35,16 @@ test("all examples compile and emit valid script syntax", () => {
   }
 });
 
+test("generated example HTML is self-contained", () => {
+  for (const file of ["counter.kalm", "tasks.kalm", "calculator.kalm", "fibonacci.kalm"]) {
+    const html = compile(example(file)).html;
+    const references = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+      .map((match) => match[1])
+      .filter((url) => !url.startsWith("data:") && !url.startsWith("#"));
+    assert.deepEqual(references, [], `${file} should not reference external local assets`);
+  }
+});
+
 test("check reports program shape", () => {
   const stats = check(example("tasks.kalm"));
   assert.equal(stats.ok, true);
@@ -129,6 +139,25 @@ test("parser rejects duplicate function parameters", () => {
   assert.throws(
     () => compile(`app "T"\nfn add(a, a)\n  return a`),
     /Parameter "a" is declared more than once/
+  );
+});
+
+test("parser rejects JavaScript and generated-runtime reserved names", () => {
+  assert.throws(
+    () => compile(`app "T"\nstate\n  class = 1\nview\n  p "x"`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nfn class\n  return 1`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nfn f(S)\n  return S`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nfn f\n  let return = 1\n  return return`),
+    /reserved/
   );
 });
 

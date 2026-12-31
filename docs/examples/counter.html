@@ -29,13 +29,6 @@ body {
   border: 2px solid #111;
 }
 
-.logo {
-  display: block;
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 10px;
-}
-
 h1 {
   margin: 0;
   text-align: center;
@@ -615,7 +608,7 @@ function reset() {
 
 function render() {
   return [
-    Dew.h("main", {class: ["card"]}, [Dew.h("img", {src: "../assets/kalm-mark.svg?v=2", alt: "Kalm logo", class: ["logo"]}, []), Dew.h("h1", {}, ["Kalm Counter"]), Dew.h("p", {class: ["sub"]}, ["A tiny reactive Kalm demo styled like the website."]), Dew.h("div", {class: ["count"]}, [`${S.count}`]), Dew.h("div", {class: ["row"]}, [Dew.h("button", {onClick: (event) => {
+    Dew.h("main", {class: ["card"]}, [Dew.h("h1", {}, ["Kalm Counter"]), Dew.h("p", {class: ["sub"]}, ["A tiny reactive Kalm demo styled like the website."]), Dew.h("div", {class: ["count"]}, [`${S.count}`]), Dew.h("div", {class: ["row"]}, [Dew.h("button", {onClick: (event) => {
       change((-S.step));
     }}, ["−"]), Dew.h("button", {onClick: (event) => {
       change(S.step);

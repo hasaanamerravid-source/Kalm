@@ -21,11 +21,6 @@ style
     padding: 28px
     background: white
     border: 2px solid #111
-  .logo
-    display: block
-    width: 76px
-    height: 76px
-    margin: 0 auto 10px
   h1
     margin: 0
     text-align: center
@@ -81,7 +76,6 @@ style
 
 view
   main.card
-    img.logo src="../assets/kalm-mark.svg?v=2" alt="Kalm logo"
     h1 "Kalm Counter"
     p.sub "A tiny reactive Kalm demo styled like the website."
     div.count "{count}"
