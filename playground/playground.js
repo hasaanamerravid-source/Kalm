@@ -131,4 +131,24 @@ exampleSelect.addEventListener("change", async () => {
   }
 });
 
-run();
+const allowedExamples = new Set([...exampleSelect.options].map((option) => option.value));
+
+async function initializeFromQuery() {
+  const requested = new URLSearchParams(window.location.search).get("example");
+
+  if (requested && allowedExamples.has(requested)) {
+    try {
+      const response = await fetch(`../examples/${requested}.kalm`, { cache: "no-store" });
+      if (response.ok) {
+        codeElement.value = await response.text();
+        exampleSelect.value = requested;
+      }
+    } catch {
+      // The default sample remains usable when opened directly from file://.
+    }
+  }
+
+  run();
+}
+
+initializeFromQuery();

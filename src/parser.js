@@ -450,9 +450,13 @@ function parseForHeader(text, line) {
     .map((name) => name.trim())
     .filter(Boolean);
 
-  if (pattern.length < 1 || pattern.length > 2 || pattern.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+  if (pattern.length < 1 || pattern.length > 2) {
     throw new KalmError("For-loop variables should be one or two names, for example: for item, index in items", line);
   }
+  if (pattern.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+    throw new KalmError(`"${pattern.find((n) => !/^[A-Za-z_$][\w$]*$/.test(n))}" is not a valid variable name.`, line);
+  }
+  pattern.forEach((name) => assertBindingName(name, line, "for-loop variable"));
 
   return {
     type: "for",
@@ -750,9 +754,13 @@ export function parseViewList(nodes) {
       if (!match) throw new KalmError('A view loop should look like: for item in items', node.line);
 
       const names = match[1].split(",").map((name) => name.trim()).filter(Boolean);
-      if (names.length < 1 || names.length > 2 || names.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+      if (names.length < 1 || names.length > 2) {
         throw new KalmError("Loop variables should be one or two names, for example: for task, index in tasks", node.line);
       }
+      if (names.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+        throw new KalmError(`"${names.find((n) => !/^[A-Za-z_$][\w$]*$/.test(n))}" is not a valid variable name.`, node.line);
+      }
+      names.forEach((name) => assertBindingName(name, node.line, "for-loop variable"));
 
       result.push({
         type: "view-for",

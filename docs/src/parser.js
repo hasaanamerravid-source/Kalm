@@ -1,0 +1,918 @@
+import { KalmError } from "./errors.js";
+import { decodeString, isCommentLine, readQuotedString, tokenizeExpression } from "./lexer.js";
+
+const JAVASCRIPT_RESERVED = new Set([
+  "break", "case", "catch", "class", "const", "continue", "debugger", "default",
+  "delete", "do", "else", "export", "extends", "false", "finally", "for",
+  "function", "if", "import", "in", "instanceof", "let", "new", "null",
+  "return", "super", "switch", "this", "throw", "true", "try", "typeof",
+  "var", "void", "while", "with", "yield", "enum", "await", "async", "static",
+  "undefined", "NaN", "Infinity",
+]);
+
+// Names owned by the generated runtime. User bindings with these names would
+// shadow the generated state object or application handle.
+const KALM_RUNTIME_RESERVED = new Set(["S", "Dew", "__kalmApp"]);
+
+function assertBindingName(name, line, kind = "name") {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+    throw new KalmError(`"${name}" is not a valid ${kind}.`, line);
+  }
+  if (JAVASCRIPT_RESERVED.has(name) || KALM_RUNTIME_RESERVED.has(name)) {
+    throw new KalmError(
+      `"${name}" is reserved and cannot be used as a ${kind}.`,
+      line,
+      "Try a different name, for example countValue, itemIndex, or appState."
+    );
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Indentation tree                                                           */
+/* -------------------------------------------------------------------------- */
+
+export function buildIndentTree(source) {
+  const root = { indent: -1, text: "", line: 0, children: [] };
+  const stack = [root];
+  const lines = String(source ?? "").split(/\r?\n/);
+
+  lines.forEach((rawLine, index) => {
+    const lineNumber = index + 1;
+    const expanded = rawLine.replace(/\t/g, "  ");
+    if (!expanded.trim()) return;
+    if (isCommentLine(expanded)) return;
+
+    const indentMatch = expanded.match(/^ */);
+    const indent = indentMatch ? indentMatch[0].length : 0;
+    const text = expanded.trim();
+
+    while (stack[stack.length - 1].indent >= indent) stack.pop();
+
+    const node = { indent, text, line: lineNumber, children: [] };
+    stack[stack.length - 1].children.push(node);
+    stack.push(node);
+  });
+
+  return root.children;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Expression parser                                                          */
+/* -------------------------------------------------------------------------- */
+
+class ExpressionParser {
+  constructor(input, line = null) {
+    this.input = input;
+    this.line = line;
+    this.tokens = tokenizeExpression(input, line);
+    this.pos = 0;
+  }
+
+  error(message, hint) {
+    throw new KalmError(message, this.line, hint);
+  }
+
+  peek(offset = 0) {
+    return this.tokens[Math.min(this.pos + offset, this.tokens.length - 1)];
+  }
+
+  next() {
+    const token = this.peek();
+    if (token.type !== "eof") this.pos++;
+    return token;
+  }
+
+  is(value) {
+    const token = this.peek();
+    if (token.value !== value) return false;
+
+    // A decoded string such as "-" must not be treated as the minus operator.
+    if (/^[A-Za-z_$][\w$]*$/.test(value)) return token.type === "identifier";
+    return token.type === "op";
+  }
+
+  consume(value) {
+    if (!this.is(value)) {
+      this.error(`Expected "${value}" but found "${this.peek().value || "end of line"}".`);
+    }
+    return this.next();
+  }
+
+  atEnd() {
+    return this.peek().type === "eof";
+  }
+
+  parse() {
+    const node = this.parseTernary();
+    if (!this.atEnd()) {
+      this.error(`Unexpected "${this.peek().value}" after expression.`);
+    }
+    return node;
+  }
+
+  parseTernary() {
+    const test = this.parseOr();
+    if (this.is("?")) {
+      this.next();
+      const consequent = this.parseTernary();
+      this.consume(":");
+      const alternate = this.parseTernary();
+      return { type: "ternary", test, consequent, alternate };
+    }
+    return test;
+  }
+
+  parseOr() {
+    let left = this.parseAnd();
+    while (this.is("||") || this.is("or")) {
+      const operator = this.next().value;
+      const right = this.parseAnd();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseAnd() {
+    let left = this.parseEquality();
+    while (this.is("&&") || this.is("and")) {
+      const operator = this.next().value;
+      const right = this.parseEquality();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseEquality() {
+    let left = this.parseComparison();
+    while (this.is("==") || this.is("!=") || this.is("===") || this.is("!==")) {
+      const operator = this.next().value;
+      const right = this.parseComparison();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseComparison() {
+    let left = this.parseAdditive();
+    while (this.is("<") || this.is(">") || this.is("<=") || this.is(">=")) {
+      const operator = this.next().value;
+      const right = this.parseAdditive();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseAdditive() {
+    let left = this.parseMultiplicative();
+    while (this.is("+") || this.is("-")) {
+      const operator = this.next().value;
+      const right = this.parseMultiplicative();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseMultiplicative() {
+    let left = this.parseUnary();
+    while (this.is("*") || this.is("/") || this.is("%")) {
+      const operator = this.next().value;
+      const right = this.parseUnary();
+      left = { type: "binary", operator, left, right };
+    }
+    return left;
+  }
+
+  parseUnary() {
+    if (this.is("!") || this.is("-") || this.is("+") || this.is("not")) {
+      const operator = this.next().value;
+      const argument = this.parseUnary();
+      return { type: "unary", operator, argument };
+    }
+    return this.parsePostfix();
+  }
+
+  parsePostfix() {
+    let node = this.parsePrimary();
+
+    while (true) {
+      if (this.is(".")) {
+        this.next();
+        const property = this.next();
+        if (property.type !== "identifier") {
+          this.error("Expected a property name after '.'.");
+        }
+        node = {
+          type: "member",
+          object: node,
+          property: { type: "identifier", value: property.value },
+          computed: false,
+        };
+      } else if (this.is("[")) {
+        this.next();
+        const index = this.parseTernary();
+        this.consume("]");
+        node = { type: "member", object: node, property: index, computed: true };
+      } else if (this.is("(")) {
+        this.next();
+        const args = [];
+        if (!this.is(")")) {
+          do {
+            if (this.is(")")) break;
+            args.push(this.parseTernary());
+          } while (this.is(",") && this.next());
+        }
+        this.consume(")");
+        node = { type: "call", callee: node, args };
+      } else {
+        break;
+      }
+    }
+
+    return node;
+  }
+
+  parsePrimary() {
+    const token = this.peek();
+
+    if (token.type === "number") {
+      this.next();
+      return { type: "number", value: token.value };
+    }
+
+    if (token.type === "string") {
+      this.next();
+      return { type: "string", raw: token.raw, value: token.value };
+    }
+
+    if (token.type === "identifier") {
+      this.next();
+      if (token.value === "true") return { type: "boolean", value: true };
+      if (token.value === "false") return { type: "boolean", value: false };
+      if (token.value === "null") return { type: "null" };
+      return { type: "identifier", value: token.value };
+    }
+
+    if (this.is("[")) {
+      this.next();
+      const elements = [];
+      if (!this.is("]")) {
+        do {
+          if (this.is("]")) break;
+          elements.push(this.parseTernary());
+        } while (this.is(",") && this.next());
+      }
+      this.consume("]");
+      return { type: "array", elements };
+    }
+
+    if (this.is("{")) {
+      this.next();
+      const properties = [];
+      if (!this.is("}")) {
+        do {
+          if (this.is("}")) break;
+          let key;
+          if (this.peek().type === "string") {
+            key = this.next();
+            key = { type: "string", raw: key.raw, value: key.value };
+          } else {
+            const keyToken = this.next();
+            if (keyToken.type !== "identifier" && keyToken.type !== "number") {
+              this.error("Expected an object key.");
+            }
+            key = { type: keyToken.type === "number" ? "number" : "identifier", value: keyToken.value, raw: keyToken.raw };
+          }
+          this.consume(":");
+          const value = this.parseTernary();
+          properties.push({ key, value });
+        } while (this.is(",") && this.next());
+      }
+      this.consume("}");
+      return { type: "object", properties };
+    }
+
+    if (this.is("(")) {
+      this.next();
+      const node = this.parseTernary();
+      this.consume(")");
+      return node;
+    }
+
+    this.error(`Expected a value but found "${token.value || "end of line"}".`);
+  }
+}
+
+export function parseExpression(input, line = null) {
+  return new ExpressionParser(input, line).parse();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Statements                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function findAssignmentOperator(input) {
+  let depth = 0;
+  let quote = null;
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    if (ch === ")" || ch === "]" || ch === "}") depth--;
+
+    if (depth !== 0) continue;
+
+    if ((ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "%") && input[i + 1] === "=") {
+      return { op: ch + "=", index: i, left: input.slice(0, i), right: input.slice(i + 2) };
+    }
+
+    if (ch === "=" && input[i + 1] !== "=") {
+      const previous = input[i - 1] || "";
+      if ("=!<>+-*/%".includes(previous)) continue;
+      return { op: "=", index: i, left: input.slice(0, i), right: input.slice(i + 1) };
+    }
+  }
+
+  return null;
+}
+
+function assertAssignable(node, line) {
+  if (!node || (node.type !== "identifier" && node.type !== "member")) {
+    throw new KalmError("The left side of an assignment must be a variable, member, or index.", line);
+  }
+}
+
+export function parseStatement(input, line = null) {
+  const text = String(input ?? "").trim();
+  if (!text) throw new KalmError("Empty statement.", line);
+
+  if (/^let\s+/.test(text)) {
+    const rest = text.slice(4).trim();
+    const equals = findAssignmentOperator(rest);
+    if (!equals || equals.op !== "=") {
+      throw new KalmError("A let statement needs a name and value, for example: let total = 0", line);
+    }
+    const name = equals.left.trim();
+    assertBindingName(name, line, "variable name");
+    return {
+      type: "let",
+      name,
+      value: parseExpression(equals.right, line),
+      line,
+    };
+  }
+
+  if (/^return(\s|$)/.test(text)) {
+    const rest = text.slice(6).trim();
+    return { type: "return", argument: rest ? parseExpression(rest, line) : null, line };
+  }
+
+  if (text === "break") return { type: "break", line };
+  if (text === "continue") return { type: "continue", line };
+
+  const assignment = findAssignmentOperator(text);
+  if (assignment) {
+    const target = parseExpression(assignment.left, line);
+    assertAssignable(target, line);
+    return {
+      type: "assign",
+      op: assignment.op,
+      target,
+      value: parseExpression(assignment.right, line),
+      line,
+    };
+  }
+
+  return { type: "expression", expression: parseExpression(text, line), line };
+}
+
+export function parseInlineStatements(input, line = null) {
+  const text = String(input ?? "").trim();
+  if (!text) return [];
+
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    if (ch === ")" || ch === "]" || ch === "}") depth--;
+
+    if (ch === ";" && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean).map((part) => parseStatement(part, line));
+}
+
+function parseForHeader(text, line) {
+  const match = /^for\s+(.+?)\s+in\s+(.+)$/.exec(text);
+  if (!match) {
+    throw new KalmError('A for loop should look like: for item in items', line);
+  }
+
+  const pattern = match[1]
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
+  if (pattern.length < 1 || pattern.length > 2) {
+    throw new KalmError("For-loop variables should be one or two names, for example: for item, index in items", line);
+  }
+  if (pattern.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+    throw new KalmError(`"${pattern.find((n) => !/^[A-Za-z_$][\w$]*$/.test(n))}" is not a valid variable name.`, line);
+  }
+  pattern.forEach((name) => assertBindingName(name, line, "for-loop variable"));
+
+  return {
+    type: "for",
+    names: pattern,
+    iterable: parseExpression(match[2], line),
+    body: [],
+    line,
+  };
+}
+
+export function parseStatementList(nodes) {
+  const statements = [];
+
+  for (let i = 0; i < nodes.length; ) {
+    const node = nodes[i];
+    const text = node.text;
+
+    if (/^if(\s|$)/.test(text)) {
+      const conditionText = text.replace(/^if\s*/, "").trim();
+      const ifNode = {
+        type: "if",
+        condition: parseExpression(conditionText, node.line),
+        consequent: parseStatementList(node.children),
+        alternate: null,
+        line: node.line,
+      };
+
+      i++;
+      let current = ifNode;
+
+      while (i < nodes.length && /^else(\s|$)/.test(nodes[i].text)) {
+        const elseNode = nodes[i];
+        const elseIfMatch = /^else\s+if(\s+|$)(.*)$/.exec(elseNode.text);
+
+        if (elseIfMatch) {
+          const nested = {
+            type: "if",
+            condition: parseExpression(elseIfMatch[2].trim(), elseNode.line),
+            consequent: parseStatementList(elseNode.children),
+            alternate: null,
+            line: elseNode.line,
+          };
+          current.alternate = [nested];
+          current = nested;
+        } else if (elseNode.text.trim() === "else") {
+          current.alternate = parseStatementList(elseNode.children);
+          i++;
+          break;
+        } else {
+          throw new KalmError('Use "else if condition" or a plain "else" line.', elseNode.line);
+        }
+
+        i++;
+      }
+
+      statements.push(ifNode);
+      continue;
+    }
+
+    if (/^while(\s|$)/.test(text)) {
+      const conditionText = text.replace(/^while\s*/, "").trim();
+      statements.push({
+        type: "while",
+        condition: parseExpression(conditionText, node.line),
+        body: parseStatementList(node.children),
+        line: node.line,
+      });
+      i++;
+      continue;
+    }
+
+    if (/^for(\s|$)/.test(text)) {
+      const loop = parseForHeader(text, node.line);
+      loop.body = parseStatementList(node.children);
+      statements.push(loop);
+      i++;
+      continue;
+    }
+
+    if (node.children.length > 0) {
+      throw new KalmError(
+        `The line "${text}" cannot have an indented block.`,
+        node.line,
+        "Only if, else, for, while, function, state, style, and view blocks use indentation."
+      );
+    }
+
+    statements.push(parseStatement(text, node.line));
+    i++;
+  }
+
+  return statements;
+}
+
+/* -------------------------------------------------------------------------- */
+/* View parser                                                                */
+/* -------------------------------------------------------------------------- */
+
+function parseSelector(selector, line) {
+  let tag = null;
+  let i = 0;
+
+  const tagMatch = /^[A-Za-z][\w-]*/.exec(selector);
+  if (tagMatch) {
+    tag = tagMatch[0];
+    i = tag.length;
+  }
+
+  const id = null;
+  const classes = [];
+  let idValue = null;
+
+  while (i < selector.length) {
+    const ch = selector[i];
+
+    if (ch === "#" || ch === ".") {
+      i++;
+      const start = i;
+      while (i < selector.length && /[A-Za-z0-9_-]/.test(selector[i])) i++;
+      const name = selector.slice(start, i);
+      if (!name) throw new KalmError("Missing name in selector.", line);
+      if (ch === "#") {
+        if (idValue) throw new KalmError("An element can only have one #id.", line);
+        idValue = name;
+      } else {
+        classes.push(name);
+      }
+      continue;
+    }
+
+    throw new KalmError(`Unsupported selector part "${selector}".`, line, "Use tag, #id, and .class, for example: button.primary#save.");
+  }
+
+  return { tag: tag || "div", id: idValue, classes };
+}
+
+function parseElementLine(node) {
+  const line = node.line;
+  const match = /^(\S+)(?:\s+(.*))?$/s.exec(node.text);
+  if (!match) throw new KalmError("Could not read view element.", line);
+
+  const selectorText = match[1];
+  const rest = match[2] || "";
+  const selector = parseSelector(selectorText, line);
+
+  const attributes = [];
+  const events = [];
+  const texts = [];
+
+  let i = 0;
+  while (i < rest.length) {
+    while (i < rest.length && /\s/.test(rest[i])) i++;
+    if (i >= rest.length) break;
+
+    if (rest[i] === '"' || rest[i] === "'") {
+      const string = readQuotedString(rest, i);
+      texts.push({ type: "view-text", raw: string.raw });
+      i = string.end;
+      continue;
+    }
+
+    if (rest[i] === "@") {
+      i++;
+      const nameStart = i;
+      while (i < rest.length && /[A-Za-z0-9_-]/.test(rest[i])) i++;
+      const eventName = rest.slice(nameStart, i);
+      if (!eventName) throw new KalmError("Missing event name after @.", line);
+
+      while (i < rest.length && /\s/.test(rest[i])) i++;
+      if (rest[i] === "=") {
+        i++;
+        while (i < rest.length && /\s/.test(rest[i])) i++;
+      }
+
+      const action = rest.slice(i).trim();
+      if (!action) throw new KalmError(`Event @${eventName} needs an action.`, line);
+      events.push({ name: eventName, statements: parseInlineStatements(action, line), line });
+      i = rest.length;
+      break;
+    }
+
+    const nameStart = i;
+    while (i < rest.length && !/\s/.test(rest[i]) && rest[i] !== "=") i++;
+    const name = rest.slice(nameStart, i);
+    if (!name) throw new KalmError("Missing attribute name.", line);
+
+    while (i < rest.length && /\s/.test(rest[i])) i++;
+
+    if (rest[i] === "=") {
+      i++;
+      while (i < rest.length && /\s/.test(rest[i])) i++;
+
+      if (rest[i] === '"' || rest[i] === "'") {
+        const string = readQuotedString(rest, i);
+        attributes.push({ name, value: { kind: "string", raw: string.raw } });
+        i = string.end;
+      } else if (rest[i] === "{") {
+        let depth = 0;
+        let quote = null;
+        const start = i + 1;
+        for (; i < rest.length; i++) {
+          const ch = rest[i];
+          if (quote) {
+            if (ch === "\\") i++;
+            else if (ch === quote) quote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+          else if (ch === "{") depth++;
+          else if (ch === "}") {
+            depth--;
+            if (depth === 0) {
+              const expressionText = rest.slice(start, i);
+              attributes.push({ name, value: { kind: "expression", node: parseExpression(expressionText, line) } });
+              i++;
+              break;
+            }
+          }
+        }
+        if (depth !== 0) throw new KalmError("Missing closing } in attribute expression.", line);
+      } else {
+        const valueStart = i;
+        while (i < rest.length && !/\s/.test(rest[i])) i++;
+        const rawValue = rest.slice(valueStart, i);
+        attributes.push({ name, value: { kind: "expression", node: parseExpression(rawValue, line) } });
+      }
+    } else {
+      attributes.push({ name, value: { kind: "boolean" } });
+    }
+  }
+
+  return {
+    type: "element",
+    tag: selector.tag,
+    id: selector.id,
+    classes: selector.classes,
+    attributes,
+    events,
+    texts,
+    children: parseViewList(node.children),
+    line,
+  };
+}
+
+export function parseViewList(nodes) {
+  const result = [];
+
+  for (let i = 0; i < nodes.length; ) {
+    const node = nodes[i];
+    const text = node.text;
+
+    if (/^if(\s|$)/.test(text)) {
+      const ifNode = {
+        type: "view-if",
+        condition: parseExpression(text.replace(/^if\s*/, "").trim(), node.line),
+        consequent: parseViewList(node.children),
+        alternate: null,
+        line: node.line,
+      };
+
+      i++;
+      let current = ifNode;
+
+      while (i < nodes.length && /^else(\s|$)/.test(nodes[i].text)) {
+        const elseNode = nodes[i];
+        const elseIfMatch = /^else\s+if(\s+|$)(.*)$/.exec(elseNode.text);
+
+        if (elseIfMatch) {
+          const nested = {
+            type: "view-if",
+            condition: parseExpression(elseIfMatch[2].trim(), elseNode.line),
+            consequent: parseViewList(elseNode.children),
+            alternate: null,
+            line: elseNode.line,
+          };
+          current.alternate = [nested];
+          current = nested;
+        } else if (elseNode.text.trim() === "else") {
+          current.alternate = parseViewList(elseNode.children);
+          i++;
+          break;
+        } else {
+          throw new KalmError('Use "else if condition" or a plain "else" line.', elseNode.line);
+        }
+
+        i++;
+      }
+
+      result.push(ifNode);
+      continue;
+    }
+
+    if (/^for(\s|$)/.test(text)) {
+      const match = /^for\s+(.+?)\s+in\s+(.+)$/.exec(text);
+      if (!match) throw new KalmError('A view loop should look like: for item in items', node.line);
+
+      const names = match[1].split(",").map((name) => name.trim()).filter(Boolean);
+      if (names.length < 1 || names.length > 2) {
+        throw new KalmError("Loop variables should be one or two names, for example: for task, index in tasks", node.line);
+      }
+      if (names.some((name) => !/^[A-Za-z_$][\w$]*$/.test(name))) {
+        throw new KalmError(`"${names.find((n) => !/^[A-Za-z_$][\w$]*$/.test(n))}" is not a valid variable name.`, node.line);
+      }
+      names.forEach((name) => assertBindingName(name, node.line, "for-loop variable"));
+
+      result.push({
+        type: "view-for",
+        names,
+        iterable: parseExpression(match[2], node.line),
+        children: parseViewList(node.children),
+        line: node.line,
+      });
+      i++;
+      continue;
+    }
+
+    if (text.startsWith('"') || text.startsWith("'")) {
+      const string = readQuotedString(text, 0);
+      result.push({ type: "view-text", raw: string.raw, line: node.line });
+      i++;
+      continue;
+    }
+
+    result.push(parseElementLine(node));
+    i++;
+  }
+
+  return result;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Program                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function parseStateDeclaration(text, line) {
+  const assignment = findAssignmentOperator(text);
+  if (!assignment || assignment.op !== "=") {
+    throw new KalmError('State should be "name = value", for example: count = 0', line);
+  }
+
+  const name = assignment.left.trim();
+  assertBindingName(name, line, "state name");
+
+  return { name, value: parseExpression(assignment.right, line), line };
+}
+
+function parseFunction(node) {
+  const fast = /^fast\s+fn(\s|$)/.test(node.text);
+  const header = node.text.replace(/^fast\s+fn\s+/, "").replace(/^fn\s+/, "").trim();
+  const nameMatch = /^([A-Za-z_$][\w$]*)\s*/.exec(header);
+  if (!nameMatch) throw new KalmError("A function needs a name, for example: fn add(a, b)", node.line);
+
+  const name = nameMatch[1];
+  assertBindingName(name, node.line, "function name");
+  let parameterText = header.slice(name.length).trim();
+
+  if (parameterText.startsWith("(")) {
+    const close = parameterText.lastIndexOf(")");
+    if (close === -1) throw new KalmError("Missing closing ) in function parameters.", node.line);
+    parameterText = parameterText.slice(1, close);
+  }
+
+  const params = parameterText
+    .split(/[,\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const seenParams = new Set();
+  for (const param of params) {
+    assertBindingName(param, node.line, "parameter name");
+    if (seenParams.has(param)) {
+      throw new KalmError(`Parameter "${param}" is declared more than once in "${name}".`, node.line);
+    }
+    seenParams.add(param);
+  }
+
+  return {
+    type: "function",
+    name,
+    params,
+    body: parseStatementList(node.children),
+    line: node.line,
+    fast,
+  };
+}
+
+export function parseSource(source) {
+  const topNodes = buildIndentTree(source);
+  const program = {
+    title: "Kalm App",
+    state: [],
+    styles: [],
+    view: [],
+    functions: [],
+  };
+
+  const stateNames = new Set();
+  const functionNames = new Set();
+  const addState = (declaration, line) => {
+    if (stateNames.has(declaration.name)) {
+      throw new KalmError(`State "${declaration.name}" is declared more than once.`, line);
+    }
+    stateNames.add(declaration.name);
+    program.state.push(declaration);
+  };
+
+  for (const node of topNodes) {
+    const text = node.text;
+
+    if (/^(app|title)(\s|$)/.test(text)) {
+      const rest = text.replace(/^(app|title)\s*/, "").trim();
+      if (!rest) throw new KalmError("The app needs a title, for example: app \"My App\"", node.line);
+      program.title = rest.startsWith('"') || rest.startsWith("'") ? decodeString(readQuotedString(rest, 0).raw) : rest;
+      continue;
+    }
+
+    if (text === "state" || text.startsWith("state ")) {
+      if (text === "state") {
+        for (const child of node.children) {
+          if (child.children.length) {
+            throw new KalmError("State values are written as one name = value line.", child.line);
+          }
+          addState(parseStateDeclaration(child.text, child.line), child.line);
+        }
+      } else {
+        addState(parseStateDeclaration(text.slice(5).trim(), node.line), node.line);
+      }
+      continue;
+    }
+
+    if (text === "style" || text === "css") {
+      program.styles.push(...node.children);
+      continue;
+    }
+
+    if (text === "view" || text === "page") {
+      program.view.push(...parseViewList(node.children));
+      continue;
+    }
+
+    if (text.startsWith("fn ") || text.startsWith("fast fn ")) {
+      const fn = parseFunction(node);
+      if (functionNames.has(fn.name)) {
+        throw new KalmError(`Function "${fn.name}" is declared more than once.`, node.line);
+      }
+      functionNames.add(fn.name);
+      program.functions.push(fn);
+      continue;
+    }
+
+    throw new KalmError(
+      `I do not understand the top-level line "${text}".`,
+      node.line,
+      "Top-level blocks are app, state, style, view, and fn."
+    );
+  }
+
+  return program;
+}

@@ -1,0 +1,239 @@
+app "Kalm Tasks"
+
+state
+  tasks = [{ id: 1, title: "Learn Kalm", done: true }, { id: 2, title: "Build a tiny app", done: false }, { id: 3, title: "Ship it", done: false }]
+  draft = ""
+  filter = "all"
+  nextId = 4
+
+style
+  *
+    box-sizing: border-box
+  body
+    margin: 0
+    min-height: 100vh
+    padding: 40px 16px
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif
+    background: #f4f7fb
+    color: #172033
+  .app
+    width: min(100%, 680px)
+    margin: 0 auto
+  header.top
+    display: flex
+    align-items: end
+    justify-content: space-between
+    gap: 16px
+    margin-bottom: 18px
+  h1
+    margin: 0
+    font-size: clamp(34px, 7vw, 56px)
+    letter-spacing: -0.055em
+    line-height: 0.95
+  .meta
+    margin: 8px 0 0
+    color: #667085
+  .panel
+    background: white
+    border: 1px solid #e4e9f2
+    border-radius: 24px
+    padding: 18px
+    box-shadow: 0 24px 70px rgba(23, 32, 51, 0.10)
+  form.add
+    display: flex
+    gap: 10px
+  input
+    width: 100%
+    font: inherit
+    border: 1px solid #d7deea
+    border-radius: 15px
+    padding: 13px 15px
+    outline: none
+    background: #fbfcff
+    color: #172033
+  input:focus
+    border-color: #5b7cfa
+    box-shadow: 0 0 0 4px rgba(91, 124, 250, 0.14)
+  button
+    font: inherit
+    font-weight: 750
+    border: 0
+    border-radius: 14px
+    padding: 12px 16px
+    background: #172033
+    color: white
+    cursor: pointer
+    transition: transform 140ms ease, background 140ms ease, opacity 140ms ease
+  button:hover
+    transform: translateY(-1px)
+    background: #28365a
+  button:active
+    transform: translateY(0)
+  button.ghost
+    background: #eef2fb
+    color: #344054
+  button.active
+    background: #5b7cfa
+    color: white
+  button.delete
+    width: 34px
+    height: 34px
+    padding: 0
+    border-radius: 11px
+    background: transparent
+    color: #98a2b3
+    font-size: 22px
+    line-height: 1
+  button.delete:hover
+    background: #fee4e2
+    color: #b42318
+  .filters
+    display: flex
+    gap: 8px
+    flex-wrap: wrap
+    margin: 14px 0 6px
+  ul.list
+    list-style: none
+    margin: 10px 0 0
+    padding: 0
+    display: grid
+    gap: 8px
+  li.task
+    display: flex
+    align-items: center
+    gap: 12px
+    padding: 12px
+    border: 1px solid #edf1f7
+    border-radius: 16px
+    background: #fbfcff
+  li.task.done span.title
+    color: #98a2b3
+    text-decoration: line-through
+  label.check
+    display: flex
+    align-items: center
+    gap: 10px
+    flex: 1
+    cursor: pointer
+  input[type="checkbox"]
+    width: 20px
+    height: 20px
+    accent-color: #5b7cfa
+  span.title
+    font-weight: 600
+  .empty
+    margin: 18px 0 6px
+    padding: 28px
+    text-align: center
+    color: #667085
+    border: 1px dashed #cbd5e5
+    border-radius: 18px
+    background: #fbfcff
+  .footer
+    display: flex
+    justify-content: space-between
+    align-items: center
+    gap: 12px
+    margin-top: 14px
+    color: #667085
+    font-size: 14px
+  *
+    border-radius: 0 !important
+    box-shadow: none !important
+  body
+    background: skyblue !important
+    color: #111 !important
+  .panel, .empty, li.task, input
+    background: #fff !important
+    border: 2px solid #111 !important
+  input
+    color: #111 !important
+  button
+    background: skyblue !important
+    color: #111 !important
+    border: 2px solid #111 !important
+  button.ghost, button.delete
+    background: #f5f9fc !important
+  button.active
+    background: #9ad8f0 !important
+  .meta, .footer, .empty
+    color: #333 !important
+
+view
+  main.app
+    header.top
+      div
+        h1 "Tasks"
+        p.meta "{remainingCount()} remaining · {tasks.length} total"
+      button.ghost "Clear done" @click clearDone()
+
+    section.panel
+      form.add @submit addTask()
+        input bind=draft placeholder="Add a task, then press Enter"
+        button "Add"
+
+      .filters
+        button "All" class={filter == "all" ? "active" : ""} @click filter = "all"
+        button "Active" class={filter == "active" ? "active" : ""} @click filter = "active"
+        button "Done" class={filter == "done" ? "active" : ""} @click filter = "done"
+
+      ul.list
+        for task in visibleTasks()
+          li.task key=task.id class={task.done ? "done" : ""}
+            label.check
+              input type="checkbox" bind=task.done
+              span.title "{task.title}"
+            button.delete "×" aria-label="Delete task" @click removeTask(task.id)
+
+      if visibleTasks().length == 0
+        p.empty "Nothing here yet. Add your first task above."
+
+      .footer
+        span "Kalm keeps the interface in sync automatically."
+        button.ghost "Reset demo" @click resetDemo()
+
+fn visibleTasks
+  let result = []
+  for task in tasks
+    if filter == "all"
+      result.push(task)
+    else if filter == "active" and not task.done
+      result.push(task)
+    else if filter == "done" and task.done
+      result.push(task)
+  return result
+
+fn remainingCount
+  let count = 0
+  for task in tasks
+    if not task.done
+      count += 1
+  return count
+
+fn addTask
+  let title = draft.trim()
+  if title != ""
+    tasks.push({ id: nextId, title: title, done: false })
+    nextId += 1
+    draft = ""
+
+fn removeTask(id)
+  let index = -1
+  for task, i in tasks
+    if task.id == id
+      index = i
+  if index >= 0
+    tasks.splice(index, 1)
+
+fn clearDone
+  let kept = []
+  for task in tasks
+    if not task.done
+      kept.push(task)
+  tasks = kept
+
+fn resetDemo
+  tasks = [{ id: 1, title: "Learn Kalm", done: true }, { id: 2, title: "Build a tiny app", done: false }, { id: 3, title: "Ship it", done: false }]
+  draft = ""
+  filter = "all"
+  nextId = 4

@@ -161,6 +161,29 @@ test("parser rejects JavaScript and generated-runtime reserved names", () => {
   );
 });
 
+test("parser rejects JavaScript and generated-runtime reserved names in for-loop variables", () => {
+  assert.throws(
+    () => compile(`app "T"\nstate\n  items = [1]\nview\n  for class in items\n    p "{class}"`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  items = [1]\nfn f\n  for class in items\n    return class`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  items = [1]\nfn f\n  for S in items\n    return S`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  items = [1]\nfn f\n  for return, index in items\n    return index`),
+    /reserved/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  items = [1]\nview\n  for 1a in items\n    p "x"`),
+    /is not a valid variable name/
+  );
+});
+
 test("parser rejects malformed assignment targets", () => {
   assert.throws(
     () => compile(`app "X"\nview\n  p "x"\nfn f\n  1 + 2 = 3\n`),

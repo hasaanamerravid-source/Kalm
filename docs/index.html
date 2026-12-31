@@ -193,6 +193,27 @@
       background: var(--dark);
     }
 
+    .playground-frame {
+      display: block;
+      width: 100%;
+      height: 780px;
+      border: 2px solid var(--ink);
+      background: #0e1528;
+    }
+
+    .source-note {
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border: 2px solid var(--ink);
+      background: var(--soft);
+      font-size: 14px;
+    }
+
+    .source-note code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -231,6 +252,7 @@
       section { padding: 18px 14px; }
       .lead { font-size: 16px; }
       .demo-frame { height: 540px; }
+      .playground-frame { height: 680px; }
       table { font-size: 13px; }
       th, td { padding: 7px; }
     }
@@ -249,7 +271,7 @@
       <p class="small">Indentation syntax · reactive HTML · static CSS · JavaScript or WebAssembly kernels</p>
       <div class="actions">
         <a class="btn dark" href="https://github.com/hasaanamerravid-source/Kalm" target="_blank" rel="noreferrer">GitHub</a>
-        <a class="btn" href="examples/counter.html?v=3" target="_blank" rel="noopener">Live demo</a>
+        <a class="btn" href="#demo">Live example</a>
         <a class="btn" href="#syntax">Syntax</a>
         <a class="btn" href="#start">Get started</a>
       </div>
@@ -364,14 +386,18 @@ fn reset
 
     <section id="demo">
       <h2>Live example</h2>
+      <p class="source-note">
+        This is the <strong>live Kalm playground</strong> running in your browser.
+        Edit the code below and see the result update instantly.
+      </p>
       <iframe
-        class="demo-frame"
-        src="examples/counter.html?v=3"
-        title="Kalm counter example"
+        class="playground-frame"
+        src="playground/index.html?example=counter"
+        title="Kalm counter playground"
         loading="lazy"
       ></iframe>
       <p class="center" style="margin-top: 12px;">
-        <a class="btn" href="examples/counter.html?v=3" target="_blank" rel="noopener">Open counter in its own tab</a>
+        <a class="btn" href="playground/index.html?example=counter" target="_blank" rel="noopener">Open playground in a new tab</a>
       </p>
     </section>
 
