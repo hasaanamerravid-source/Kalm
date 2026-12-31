@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/kalm-mark.svg" width="104" alt="Kalm logo" />
+  <img src="assets/kalm-mark.svg?v=2" width="104" alt="Kalm logo" />
 </p>
 
 # Kalm

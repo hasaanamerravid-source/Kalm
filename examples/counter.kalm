@@ -81,7 +81,7 @@ style
 
 view
   main.card
-    img.logo src="../assets/kalm-mark.svg" alt="Kalm logo"
+    img.logo src="../assets/kalm-mark.svg?v=2" alt="Kalm logo"
     h1 "Kalm Counter"
     p.sub "A tiny reactive Kalm demo styled like the website."
     div.count "{count}"
