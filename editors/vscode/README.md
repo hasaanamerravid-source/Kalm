@@ -29,7 +29,7 @@ Then restart VS Code and open a `.kalm` file.
 ```bash
 cd editors/vscode
 npx @vscode/vsce package --no-dependencies
-code --install-extension kalm-lang-0.1.0.vsix
+code --install-extension kalm-lang-0.1.1.vsix
 ```
 
 ## Build Kalm files

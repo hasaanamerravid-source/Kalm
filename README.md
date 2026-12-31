@@ -102,7 +102,7 @@ Or package and install a `.vsix`:
 ```bash
 cd editors/vscode
 npx @vscode/vsce package --no-dependencies
-code --install-extension kalm-lang-0.1.0.vsix
+code --install-extension kalm-lang-0.1.1.vsix
 ```
 
 ## Project layout

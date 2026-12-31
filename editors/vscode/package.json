@@ -2,7 +2,7 @@
   "name": "kalm-lang",
   "displayName": "Kalm Language",
   "description": "Syntax highlighting, snippets, and indentation support for Kalm (.kalm) browser-language files.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "hasaanamerravid",
   "license": "MIT",
   "icon": "icon.png",
