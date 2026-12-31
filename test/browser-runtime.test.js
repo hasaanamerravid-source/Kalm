@@ -82,6 +82,40 @@ view
   assert.equal(window.__kalm.S.clicked, "Press me");
 });
 
+test("escaped quotes inside interpolated expressions render", async () => {
+  const { document } = mount(`app "Escapes"
+
+view
+  p "{\\"ok\\"}"
+`);
+  await tick();
+
+  assert.equal(document.querySelector("p").textContent, "ok");
+});
+
+test("hyphenated custom events and on-prefixed attributes work", async () => {
+  const { document, window } = mount(`app "Custom Events"
+
+state
+  fired = 0
+
+view
+  main
+    button "Ping" @my-event fired += 1
+    input once
+`);
+  await tick();
+
+  const button = document.querySelector("button");
+  const input = document.querySelector("input");
+
+  assert.equal(input.hasAttribute("once"), true);
+
+  button.dispatchEvent(new window.CustomEvent("my-event", { bubbles: true }));
+  await tick();
+  assert.equal(window.__kalm.S.fired, 1);
+});
+
 test("tasks support adding, filtering, toggling, and deleting", async () => {
   const { document, window } = mount(example("tasks.kalm"));
   await tick();
@@ -124,6 +158,44 @@ test("tasks support adding, filtering, toggling, and deleting", async () => {
   document.querySelector("button.delete").click();
   await tick();
   assert.equal(document.querySelectorAll("li.task").length, 3);
+});
+
+test("keyed list reordering, prepending, and clearing keeps DOM in sync", async () => {
+  const { document, window } = mount(`app "Keyed List"
+
+state
+  items = [{ id: 1, label: "one" }, { id: 2, label: "two" }, { id: 3, label: "three" }]
+
+view
+  ul
+    for item in items
+      li key=item.id "{item.label}"
+`);
+  await tick();
+
+  const labels = () => [...document.querySelectorAll("li")].map((li) => li.textContent).join(",");
+  const S = window.__kalm.S;
+  assert.equal(labels(), "one,two,three");
+
+  S.items = [S.items[2], S.items[0], S.items[1]];
+  await tick();
+  assert.equal(labels(), "three,one,two");
+
+  S.items = [S.items[1]];
+  await tick();
+  assert.equal(labels(), "one");
+
+  S.items = [{ id: 4, label: "four" }, ...S.items];
+  await tick();
+  assert.equal(labels(), "four,one");
+
+  S.items = [...S.items, { id: 5, label: "five" }];
+  await tick();
+  assert.equal(labels(), "four,one,five");
+
+  S.items = [];
+  await tick();
+  assert.equal(labels(), "");
 });
 
 test("calculator evaluates arithmetic", async () => {

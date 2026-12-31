@@ -208,3 +208,78 @@ view
   assert.match(result.css, /&:hover \{/);
   assert.match(result.css, /color: blue;/);
 });
+
+test("CSS comments are not followed by a stray semicolon", () => {
+  const result = compile(`
+app "X"
+style
+  body
+    /* banner */
+    color: red
+view
+  p "x"
+`);
+
+  assert.match(result.css, /  \/\* banner \*\/\n/);
+  assert.doesNotMatch(result.css, /\*\/\;/);
+  assert.match(result.css, /color: red;/);
+});
+
+test("escaped backslash before interpolation still interpolates", () => {
+  const result = compile(`
+app "T"
+state
+  name = "Ada"
+view
+  p "\\\\{name}"
+`);
+
+  assert.match(result.js, /`\\\\\$\{S\.name\}`/);
+});
+
+test("interpolation handles escaped quotes inside expressions", () => {
+  const result = compile(`
+app "T"
+state
+  n = 7
+view
+  p "{\\"ok\\"}"
+  p "{n > 5 ? \\"big\\" : \\"small\\"}"
+`);
+
+  assert.match(result.js, /\$\{"ok"\}/);
+  assert.match(result.js, /\$\{\(\(S\.n > 5\) \? "big" : "small"\)\}/);
+  const script = result.html.match(/<script>([\s\S]*)<\/script>/)[1];
+  assert.doesNotThrow(() => new vm.Script(script));
+});
+
+test("hyphenated event names are preserved", () => {
+  const result = compile(`
+app "T"
+view
+  button "Go" @my-event go()
+fn go
+  return 1
+`);
+
+  assert.match(result.js, /"onMy-event"/);
+  const script = result.html.match(/<script>([\s\S]*)<\/script>/)[1];
+  assert.doesNotThrow(() => new vm.Script(script));
+});
+
+test("parser rejects state initializers that reference later or current state", () => {
+  assert.throws(
+    () => compile(`app "T"\nstate\n  a = b + 1\n  b = 2\nview\n  p "{a}"`),
+    (error) => error.line === 3 && /used before it is declared/.test(error.message) && /Move "b"/.test(error.hint)
+  );
+
+  assert.throws(
+    () => compile(`app "T"\nstate\n  a = a + 1\nview\n  p "{a}"`),
+    (error) => error.line === 3 && /cannot reference itself/.test(error.message)
+  );
+
+  // References to earlier state and ordinary globals remain valid.
+  assert.doesNotThrow(() =>
+    compile(`app "T"\nstate\n  base = 2\n  total = Math.round(base * 3)\nview\n  p "{total}"`)
+  );
+});

@@ -47,7 +47,10 @@ fn reset
 // This is also a comment.
 ```
 
-A `#` immediately followed by text is a comment, while `#id` is an ID selector.
+A `#` followed by whitespace (or alone on a line) starts a comment, while `#id`
+is an ID selector. Comments occupy their own line; trailing comments after code
+are not supported. Inside a `style` block, CSS `/* … */` comments are passed
+through to the generated stylesheet.
 
 ## App title
 

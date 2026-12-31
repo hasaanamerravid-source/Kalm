@@ -90,15 +90,25 @@ function collectLocalNames(statements, names = new Set()) {
   return names;
 }
 
+function unescapeInterpolation(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") {
+      const next = text[i + 1];
+      if (next === "\\" || next === '"' || next === "'") {
+        out += next;
+        i++;
+        continue;
+      }
+    }
+    out += text[i];
+  }
+  return out;
+}
+
 function eventPropertyName(eventName) {
-  const parts = String(eventName).split("-").filter(Boolean);
-  const capitalized = parts
-    .map((part, index) => {
-      if (index === 0) return part.charAt(0).toUpperCase() + part.slice(1);
-      return part.charAt(0).toUpperCase() + part.slice(1);
-    })
-    .join("");
-  return `on${capitalized}`;
+  const name = String(eventName);
+  return `on${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
 export class Generator {
@@ -116,7 +126,10 @@ export class Generator {
 
     let hasInterpolation = false;
     for (let i = 0; i < raw.length - 1; i++) {
-      if (raw[i] === "{" && raw[i - 1] !== "\\") {
+      if (raw[i] !== "{") continue;
+      let backslashes = 0;
+      for (let j = i - 1; j >= 0 && raw[j] === "\\"; j--) backslashes++;
+      if (backslashes % 2 === 0) {
         hasInterpolation = true;
         break;
       }
@@ -157,11 +170,12 @@ export class Generator {
         for (let j = i + 1; j < content.length; j++) {
           const current = content[j];
 
+          if (current === "\\") {
+            j++;
+            continue;
+          }
+
           if (quote) {
-            if (current === "\\") {
-              j++;
-              continue;
-            }
             if (current === quote) quote = null;
             continue;
           }
@@ -183,7 +197,7 @@ export class Generator {
           throw new KalmError("A string interpolation is missing its closing }.");
         }
 
-        const expressionText = content.slice(i + 1, end);
+        const expressionText = unescapeInterpolation(content.slice(i + 1, end));
         const expression = parseExpression(expressionText);
         output += "${" + this.expr(expression, scope) + "}";
         i = end;
@@ -522,7 +536,8 @@ export class Generator {
         output += this.cssRule(child, depth + 1);
       } else {
         const declaration = child.text.trim().replace(/;+\s*$/, "");
-        output += `${childIndent}${declaration};\n`;
+        const suffix = /^\/\*[\s\S]*\*\/$/.test(declaration) ? "" : ";";
+        output += `${childIndent}${declaration}${suffix}\n`;
       }
     }
 

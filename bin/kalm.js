@@ -138,6 +138,8 @@ async function runCheck(positional) {
   } catch (error) {
     if (error instanceof KalmError) {
       console.error(formatError(error, input));
+    } else if (error.code === "ENOENT") {
+      console.error(`Error: cannot find file "${input}".`);
     } else {
       console.error(error.stack || error.message);
     }
