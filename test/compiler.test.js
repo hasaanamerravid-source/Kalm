@@ -99,6 +99,39 @@ test("parser rejects unknown top-level lines with a line number", () => {
   );
 });
 
+test("state initializers can reference earlier state values", () => {
+  const result = compile(`
+app "T"
+state
+  base = 2
+  total = base * 3
+view
+  p "{total}"
+`);
+  assert.match(result.js, /const base = 2;/);
+  assert.match(result.js, /const total = \(base \* 3\);/);
+  assert.match(result.js, /"total": total/);
+});
+
+test("parser rejects duplicate state and function names", () => {
+  assert.throws(
+    () => compile(`app "T"\nstate\n  x = 1\n  x = 2\nview\n  p "x"`),
+    /declared more than once/
+  );
+
+  assert.throws(
+    () => compile(`app "T"\nfn add(a)\n  return a\nfn add(a, b)\n  return a + b`),
+    /declared more than once/
+  );
+});
+
+test("parser rejects duplicate function parameters", () => {
+  assert.throws(
+    () => compile(`app "T"\nfn add(a, a)\n  return a`),
+    /Parameter "a" is declared more than once/
+  );
+});
+
 test("parser rejects malformed assignment targets", () => {
   assert.throws(
     () => compile(`app "X"\nview\n  p "x"\nfn f\n  1 + 2 = 3\n`),

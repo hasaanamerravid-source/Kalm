@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="generator" content="Kalm 0.1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Kalm%20logo%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2258%22%20height%3D%2258%22%20fill%3D%22%2387ceeb%22%20stroke%3D%22%23111%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M20%2016v32%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M22.5%2032.5L38%2017.5%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M22.5%2032.5L39.5%2047%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46.5%2010.5c3.5%204.7%205.2%207.5%205.2%2010.1a5.2%205.2%200%200%201-10.4%200c0-2.6%201.7-5.4%205.2-10.1z%22%20fill%3D%22%237cf5ff%22%20stroke%3D%22%23111%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M44.5%2020.5a2%202%200%200%200%202%202%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml" />
   <title>Kalm Counter</title>
   <style>
 * {
@@ -16,41 +17,49 @@ body {
   display: grid;
   place-items: center;
   padding: 24px;
-  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
-  background: radial-gradient(circle at 50% 0%, #243b8f 0%, #0b1024 58%, #050713 100%);
-  color: #f4f7ff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: skyblue;
+  color: #111;
 }
 
 .card {
-  width: min(92vw, 430px);
-  padding: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 30px;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42);
-  text-align: center;
-  backdrop-filter: blur(18px);
+  width: min(94vw, 520px);
+  padding: 28px;
+  background: white;
+  border: 2px solid #111;
+}
+
+.logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 10px;
 }
 
 h1 {
-  margin: 0 0 6px;
-  font-size: 32px;
-  letter-spacing: -0.03em;
+  margin: 0;
+  text-align: center;
+  font-family: "Comic Sans MS", "Segoe Print", cursive;
+  font-size: 46px;
+  line-height: 1;
 }
 
 .sub {
-  margin: 0;
-  color: #b9c6f2;
+  margin: 10px 0 18px;
+  text-align: center;
+  color: #333;
 }
 
 .count {
-  margin: 22px 0 18px;
-  font-size: 84px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 2px solid #111;
+  background: #f5f9fc;
+  text-align: center;
+  font-size: 72px;
   line-height: 1;
-  font-weight: 850;
-  letter-spacing: -0.06em;
-  color: #7cf5ff;
-  text-shadow: 0 0 34px rgba(124, 245, 255, 0.35);
+  font-weight: 900;
+  letter-spacing: -0.05em;
 }
 
 .row {
@@ -63,37 +72,40 @@ h1 {
 
 button {
   font: inherit;
-  font-weight: 750;
-  border: 0;
-  border-radius: 15px;
-  padding: 12px 18px;
-  background: #7cf5ff;
-  color: #06202a;
+  font-weight: 850;
+  border: 2px solid #111;
+  border-radius: 0;
+  padding: 10px 16px;
+  background: skyblue;
+  color: #111;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(124, 245, 255, 0.22);
-  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+  transition: background 140ms ease, transform 140ms ease;
 }
 
 button:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.07);
-  box-shadow: 0 12px 28px rgba(124, 245, 255, 0.32);
+  background: #9ad8f0;
 }
 
 button:active {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(1px);
 }
 
 button.secondary {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f4f7ff;
-  box-shadow: none;
+  background: #f5f9fc;
+}
+
+button.secondary:hover {
+  background: #e4f1f8;
 }
 
 .step {
-  margin: 20px 0 0;
-  color: #c8d3fa;
+  margin: 18px 0 0;
+  padding: 9px 12px;
+  border: 2px solid #111;
+  background: #f5f9fc;
+  text-align: center;
   font-size: 14px;
+  font-weight: 650;
 }
   </style>
 </head>
@@ -342,6 +354,37 @@ const Dew = (function dewRuntime() {
     el.setAttribute(key, String(value));
   }
 
+  function invokeHandlerOnNode(node, handler, event) {
+    const hadOwn = Object.prototype.hasOwnProperty.call(event, "currentTarget");
+    const original = event.currentTarget;
+    let shadowed = false;
+
+    try {
+      Object.defineProperty(event, "currentTarget", {
+        configurable: true,
+        value: node,
+      });
+      shadowed = true;
+    } catch (_) {
+      // Some exotic event objects cannot be shadowed; still call the handler.
+    }
+
+    try {
+      return handler(event);
+    } finally {
+      if (shadowed) {
+        if (hadOwn) {
+          Object.defineProperty(event, "currentTarget", {
+            configurable: true,
+            value: original,
+          });
+        } else {
+          delete event.currentTarget;
+        }
+      }
+    }
+  }
+
   function patchProps(el, oldProps, newProps) {
     const old = oldProps || {};
     const next = newProps || {};
@@ -492,7 +535,7 @@ const Dew = (function dewRuntime() {
 
         if (record && typeof record.handler === "function") {
           if (type === "submit") event.preventDefault();
-          record.handler(event);
+          invokeHandlerOnNode(node, record.handler, event);
           if (event.cancelBubble) break;
         }
 
@@ -552,10 +595,14 @@ const Dew = (function dewRuntime() {
   };
 })();
 const __kalmApp = Dew.create(render);
-const S = __kalmApp.state({
-  "count": 0,
-  "step": 1
-});
+const S = __kalmApp.state((() => {
+  const count = 0;
+  const step = 1;
+  return {
+  "count": count,
+  "step": step
+  };
+})());
 
 function change(amount) {
   S.count += amount;
@@ -568,7 +615,7 @@ function reset() {
 
 function render() {
   return [
-    Dew.h("main", {class: ["card"]}, [Dew.h("h1", {}, ["Kalm Counter"]), Dew.h("p", {class: ["sub"]}, ["One small state object, one reactive page."]), Dew.h("div", {class: ["count"]}, [`${S.count}`]), Dew.h("div", {class: ["row"]}, [Dew.h("button", {onClick: (event) => {
+    Dew.h("main", {class: ["card"]}, [Dew.h("img", {src: "../assets/kalm-mark.svg", alt: "Kalm logo", class: ["logo"]}, []), Dew.h("h1", {}, ["Kalm Counter"]), Dew.h("p", {class: ["sub"]}, ["A tiny reactive Kalm demo styled like the website."]), Dew.h("div", {class: ["count"]}, [`${S.count}`]), Dew.h("div", {class: ["row"]}, [Dew.h("button", {onClick: (event) => {
       change((-S.step));
     }}, ["−"]), Dew.h("button", {onClick: (event) => {
       change(S.step);

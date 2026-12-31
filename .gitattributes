@@ -1,0 +1,17 @@
+# GitHub Linguist does not know Kalm yet. Its custom-language override only
+# accepts languages already in Linguist, so classify .kalm as Python for now:
+# this gives the indentation-based sources basic highlighting and makes them
+# count in the repository language bar.
+*.kalm linguist-language=Python
+*.kalm linguist-detectable=true
+*.kalm linguist-generated=false
+*.kalm linguist-vendored=false
+*.kalm linguist-documentation=false
+
+# Generated compiler output and copied GitHub Pages demos.
+examples/*.html linguist-generated=true
+docs/examples/*.html linguist-generated=true
+package-lock.json linguist-generated=true
+
+# The GitHub Pages landing page is hand-written source.
+docs/index.html linguist-documentation=false

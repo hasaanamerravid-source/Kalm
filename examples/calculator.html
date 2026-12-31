@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="generator" content="Kalm 0.1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Kalm%20logo%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2258%22%20height%3D%2258%22%20fill%3D%22%2387ceeb%22%20stroke%3D%22%23111%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M20%2016v32%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M22.5%2032.5L38%2017.5%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M22.5%2032.5L39.5%2047%22%20fill%3D%22none%22%20stroke%3D%22%23111%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46.5%2010.5c3.5%204.7%205.2%207.5%205.2%2010.1a5.2%205.2%200%200%201-10.4%200c0-2.6%201.7-5.4%205.2-10.1z%22%20fill%3D%22%237cf5ff%22%20stroke%3D%22%23111%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M44.5%2020.5a2%202%200%200%200%202%202%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml" />
   <title>Kalm Calculator</title>
   <style>
 * {
@@ -103,6 +104,49 @@ button.equals {
 
 button.zero {
   grid-column: span 2;
+}
+
+* {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body {
+  background: skyblue !important;
+  color: #111 !important;
+}
+
+.calculator {
+  background: #fff !important;
+  border: 2px solid #111 !important;
+}
+
+.brand {
+  color: #333 !important;
+}
+
+.screen {
+  background: #f5f9fc !important;
+  color: #111 !important;
+  border: 2px solid #111 !important;
+}
+
+button {
+  background: skyblue !important;
+  color: #111 !important;
+  border: 2px solid #111 !important;
+}
+
+button.light {
+  background: #f5f9fc !important;
+}
+
+button.op {
+  background: #9ad8f0 !important;
+}
+
+button.equals {
+  background: #7cf5ff !important;
 }
   </style>
 </head>
@@ -351,6 +395,37 @@ const Dew = (function dewRuntime() {
     el.setAttribute(key, String(value));
   }
 
+  function invokeHandlerOnNode(node, handler, event) {
+    const hadOwn = Object.prototype.hasOwnProperty.call(event, "currentTarget");
+    const original = event.currentTarget;
+    let shadowed = false;
+
+    try {
+      Object.defineProperty(event, "currentTarget", {
+        configurable: true,
+        value: node,
+      });
+      shadowed = true;
+    } catch (_) {
+      // Some exotic event objects cannot be shadowed; still call the handler.
+    }
+
+    try {
+      return handler(event);
+    } finally {
+      if (shadowed) {
+        if (hadOwn) {
+          Object.defineProperty(event, "currentTarget", {
+            configurable: true,
+            value: original,
+          });
+        } else {
+          delete event.currentTarget;
+        }
+      }
+    }
+  }
+
   function patchProps(el, oldProps, newProps) {
     const old = oldProps || {};
     const next = newProps || {};
@@ -501,7 +576,7 @@ const Dew = (function dewRuntime() {
 
         if (record && typeof record.handler === "function") {
           if (type === "submit") event.preventDefault();
-          record.handler(event);
+          invokeHandlerOnNode(node, record.handler, event);
           if (event.cancelBubble) break;
         }
 
@@ -561,12 +636,18 @@ const Dew = (function dewRuntime() {
   };
 })();
 const __kalmApp = Dew.create(render);
-const S = __kalmApp.state({
-  "display": "0",
-  "previous": null,
-  "operator": null,
-  "overwrite": true
-});
+const S = __kalmApp.state((() => {
+  const display = "0";
+  const previous = null;
+  const operator = null;
+  const overwrite = true;
+  return {
+  "display": display,
+  "previous": previous,
+  "operator": operator,
+  "overwrite": overwrite
+  };
+})());
 
 function inputDigit(digit) {
   if ((S.overwrite || (S.display === "0"))) {

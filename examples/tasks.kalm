@@ -137,6 +137,27 @@ style
     margin-top: 14px
     color: #667085
     font-size: 14px
+  *
+    border-radius: 0 !important
+    box-shadow: none !important
+  body
+    background: skyblue !important
+    color: #111 !important
+  .panel, .empty, li.task, input
+    background: #fff !important
+    border: 2px solid #111 !important
+  input
+    color: #111 !important
+  button
+    background: skyblue !important
+    color: #111 !important
+    border: 2px solid #111 !important
+  button.ghost, button.delete
+    background: #f5f9fc !important
+  button.active
+    background: #9ad8f0 !important
+  .meta, .footer, .empty
+    color: #333 !important
 
 view
   main.app

@@ -369,10 +369,18 @@ export class Generator {
   }
 
   stateObject() {
-    const properties = this.program.state.map((item) => {
-      return `${JSON.stringify(item.name)}: ${this.expr(item.value, this.initializerScope)}`;
+    if (!this.program.state.length) return "{}";
+
+    // Declare state values in order so later initializers can safely reference
+    // earlier ones without needing the reactive proxy before it exists.
+    const declarations = this.program.state.map((item) => {
+      return `  const ${item.name} = ${this.expr(item.value, this.initializerScope)};`;
     });
-    return `{\n  ${properties.join(",\n  ")}\n}`;
+    const properties = this.program.state.map((item) => {
+      return `  ${JSON.stringify(item.name)}: ${item.name}`;
+    });
+
+    return `(() => {\n${declarations.join("\n")}\n  return {\n${properties.join(",\n")}\n  };\n})()`;
   }
 
   /* --------------------------------- view -------------------------------- */

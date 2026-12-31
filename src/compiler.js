@@ -1,6 +1,7 @@
 import { parseSource } from "./parser.js";
 import { Generator } from "./codegen.js";
 import { KalmError } from "./errors.js";
+import { KALM_LOGO_SVG } from "./logo.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -36,6 +37,7 @@ export function compile(source, options = {}) {
   const javascript = generator.javascript(options.target || "#app");
   const title = program.title || "Kalm App";
   const language = options.language || "en";
+  const favicon = `data:image/svg+xml,${encodeURIComponent(KALM_LOGO_SVG)}`;
 
   const html = `<!doctype html>
 <html lang="${escapeHtml(language)}">
@@ -43,6 +45,7 @@ export function compile(source, options = {}) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="generator" content="Kalm 0.1.0" />
+  <link rel="icon" href="${favicon}" type="image/svg+xml" />
   <title>${escapeHtml(title)}</title>
   <style>
 ${safeInlineStyle(css).trim()}

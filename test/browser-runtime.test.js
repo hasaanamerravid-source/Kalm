@@ -64,6 +64,24 @@ view
   assert.equal(window.__kalm.S.clicks, 1);
 });
 
+test("delegated events provide event.currentTarget", async () => {
+  const { document, window } = mount(`app "Current Target"
+
+state
+  clicked = ""
+
+view
+  main
+    button "Press me" @click clicked = event.currentTarget.textContent
+`);
+  await tick();
+
+  document.querySelector("button").click();
+  await tick();
+
+  assert.equal(window.__kalm.S.clicked, "Press me");
+});
+
 test("tasks support adding, filtering, toggling, and deleting", async () => {
   const { document, window } = mount(example("tasks.kalm"));
   await tick();

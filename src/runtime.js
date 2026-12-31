@@ -238,6 +238,37 @@ export function dewRuntime() {
     el.setAttribute(key, String(value));
   }
 
+  function invokeHandlerOnNode(node, handler, event) {
+    const hadOwn = Object.prototype.hasOwnProperty.call(event, "currentTarget");
+    const original = event.currentTarget;
+    let shadowed = false;
+
+    try {
+      Object.defineProperty(event, "currentTarget", {
+        configurable: true,
+        value: node,
+      });
+      shadowed = true;
+    } catch (_) {
+      // Some exotic event objects cannot be shadowed; still call the handler.
+    }
+
+    try {
+      return handler(event);
+    } finally {
+      if (shadowed) {
+        if (hadOwn) {
+          Object.defineProperty(event, "currentTarget", {
+            configurable: true,
+            value: original,
+          });
+        } else {
+          delete event.currentTarget;
+        }
+      }
+    }
+  }
+
   function patchProps(el, oldProps, newProps) {
     const old = oldProps || {};
     const next = newProps || {};
@@ -388,7 +419,7 @@ export function dewRuntime() {
 
         if (record && typeof record.handler === "function") {
           if (type === "submit") event.preventDefault();
-          record.handler(event);
+          invokeHandlerOnNode(node, record.handler, event);
           if (event.cancelBubble) break;
         }
 

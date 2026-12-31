@@ -793,10 +793,15 @@ function parseFunction(node) {
     .map((part) => part.trim())
     .filter(Boolean);
 
+  const seenParams = new Set();
   for (const param of params) {
     if (!/^[A-Za-z_$][\w$]*$/.test(param)) {
       throw new KalmError(`"${param}" is not a valid parameter name.`, node.line);
     }
+    if (seenParams.has(param)) {
+      throw new KalmError(`Parameter "${param}" is declared more than once in "${name}".`, node.line);
+    }
+    seenParams.add(param);
   }
 
   return {
@@ -819,6 +824,16 @@ export function parseSource(source) {
     functions: [],
   };
 
+  const stateNames = new Set();
+  const functionNames = new Set();
+  const addState = (declaration, line) => {
+    if (stateNames.has(declaration.name)) {
+      throw new KalmError(`State "${declaration.name}" is declared more than once.`, line);
+    }
+    stateNames.add(declaration.name);
+    program.state.push(declaration);
+  };
+
   for (const node of topNodes) {
     const text = node.text;
 
@@ -835,10 +850,10 @@ export function parseSource(source) {
           if (child.children.length) {
             throw new KalmError("State values are written as one name = value line.", child.line);
           }
-          program.state.push(parseStateDeclaration(child.text, child.line));
+          addState(parseStateDeclaration(child.text, child.line), child.line);
         }
       } else {
-        program.state.push(parseStateDeclaration(text.slice(5).trim(), node.line));
+        addState(parseStateDeclaration(text.slice(5).trim(), node.line), node.line);
       }
       continue;
     }
@@ -854,7 +869,12 @@ export function parseSource(source) {
     }
 
     if (text.startsWith("fn ") || text.startsWith("fast fn ")) {
-      program.functions.push(parseFunction(node));
+      const fn = parseFunction(node);
+      if (functionNames.has(fn.name)) {
+        throw new KalmError(`Function "${fn.name}" is declared more than once.`, node.line);
+      }
+      functionNames.add(fn.name);
+      program.functions.push(fn);
       continue;
     }
 

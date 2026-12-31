@@ -80,6 +80,31 @@ style
     color: #052e1c
   button.zero
     grid-column: span 2
+  *
+    border-radius: 0 !important
+    box-shadow: none !important
+  body
+    background: skyblue !important
+    color: #111 !important
+  .calculator
+    background: #fff !important
+    border: 2px solid #111 !important
+  .brand
+    color: #333 !important
+  .screen
+    background: #f5f9fc !important
+    color: #111 !important
+    border: 2px solid #111 !important
+  button
+    background: skyblue !important
+    color: #111 !important
+    border: 2px solid #111 !important
+  button.light
+    background: #f5f9fc !important
+  button.op
+    background: #9ad8f0 !important
+  button.equals
+    background: #7cf5ff !important
 
 view
   main.calculator

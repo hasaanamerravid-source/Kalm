@@ -88,6 +88,33 @@ style
     color: #8fb4cc
     font-size: 14px
     line-height: 1.5
+  *
+    border-radius: 0 !important
+    box-shadow: none !important
+  body
+    background: skyblue !important
+    color: #111 !important
+  .card
+    background: #fff !important
+    border: 2px solid #111 !important
+    backdrop-filter: none !important
+  h1
+    font-family: "Comic Sans MS", "Segoe Print", cursive !important
+  .lead, .note
+    color: #333 !important
+  .stat
+    background: #f5f9fc !important
+    border: 2px solid #111 !important
+  .stat span
+    color: #444 !important
+  .stat strong
+    color: #111 !important
+  button
+    background: skyblue !important
+    color: #111 !important
+    border: 2px solid #111 !important
+  button.secondary
+    background: #f5f9fc !important
 
 view
   main.card
