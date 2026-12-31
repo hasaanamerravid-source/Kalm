@@ -81,9 +81,34 @@ npm test
 `npm install` is only needed for the test suite because it uses `jsdom`. The
 compiler and generated websites have no third-party runtime dependencies.
 
+## VS Code extension
+
+A basic Kalm extension lives in [`editors/vscode`](editors/vscode) and provides:
+
+- `.kalm` language registration
+- TextMate syntax highlighting
+- indentation folding and `//` comment toggling
+- Kalm snippets for apps, state, views, functions, loops, and events
+- a Kalm file icon
+
+Install it from this checkout with a symlink:
+
+```bash
+ln -s "$PWD/editors/vscode" ~/.vscode/extensions/kalm-lang-0.1.0
+```
+
+Or package and install a `.vsix`:
+
+```bash
+cd editors/vscode
+npx @vscode/vsce package --no-dependencies
+code --install-extension kalm-lang-0.1.0.vsix
+```
+
 ## Project layout
 
 ```text
+editors/vscode/          VS Code syntax extension and snippets
 bin/kalm.js              CLI: build, check, playground
 src/lexer.js             Expression tokenizer and string handling
 src/parser.js            Indentation tree, expressions, statements, views

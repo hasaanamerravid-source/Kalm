@@ -1,0 +1,127 @@
+{
+  "Kalm app skeleton": {
+    "prefix": "kalm-app",
+    "body": [
+      "app \"${1:My Kalm App}\"",
+      "",
+      "state",
+      "  ${2:count} = ${3:0}",
+      "",
+      "style",
+      "  body",
+      "    margin: 0",
+      "    min-height: 100vh",
+      "    display: grid",
+      "    place-items: center",
+      "    font-family: system-ui, sans-serif",
+      "    background: skyblue",
+      "    color: #111",
+      "  .card",
+      "    background: white",
+      "    border: 2px solid #111",
+      "    padding: 28px",
+      "  button",
+      "    font: inherit",
+      "    font-weight: 800",
+      "    border: 2px solid #111",
+      "    background: skyblue",
+      "    padding: 10px 16px",
+      "    cursor: pointer",
+      "",
+      "view",
+      "  main.card",
+      "    h1 \"${4:Hello Kalm}\"",
+      "    p \"Count: {${2:count}}\"",
+      "    button \"+\" @click ${2:count} += 1",
+      "    button \"Reset\" @click reset()",
+      "",
+      "fn reset",
+      "  ${2:count} = ${3:0}"
+    ],
+    "description": "Complete Kalm app with state, style, view, and a function."
+  },
+  "Kalm state block": {
+    "prefix": "kalm-state",
+    "body": [
+      "state",
+      "  ${1:name} = ${2:value}"
+    ],
+    "description": "Reactive state block."
+  },
+  "Kalm view block": {
+    "prefix": "kalm-view",
+    "body": [
+      "view",
+      "  ${1:main}",
+      "    ${2:h1 \"Hello\"}"
+    ],
+    "description": "View block."
+  },
+  "Kalm function": {
+    "prefix": "kalm-fn",
+    "body": [
+      "fn ${1:name}(${2:args})",
+      "  ${3:return}"
+    ],
+    "description": "Ordinary Kalm function."
+  },
+  "Kalm fast WebAssembly function": {
+    "prefix": "kalm-fast-fn",
+    "body": [
+      "fast fn ${1:name}(${2:n})",
+      "  if ${3:n} < 2",
+      "    return ${4:n}",
+      "  return ${1:name}(${3:n} - 1) + ${1:name}(${3:n} - 2)"
+    ],
+    "description": "Pure numeric function compiled to WebAssembly."
+  },
+  "Kalm if": {
+    "prefix": "kalm-if",
+    "body": [
+      "if ${1:condition}",
+      "  ${2:action}"
+    ],
+    "description": "If block."
+  },
+  "Kalm if else": {
+    "prefix": "kalm-if-else",
+    "body": [
+      "if ${1:condition}",
+      "  ${2:action}",
+      "else",
+      "  ${3:otherAction}"
+    ],
+    "description": "If/else block."
+  },
+  "Kalm for loop": {
+    "prefix": "kalm-for",
+    "body": [
+      "for ${1:item} in ${2:items}",
+      "  ${3:action}"
+    ],
+    "description": "For loop over a list."
+  },
+  "Kalm view for list": {
+    "prefix": "kalm-for-view",
+    "body": [
+      "for ${1:item} in ${2:items}",
+      "  li key=${1:item}.id",
+      "    span \"{${1:item}.name}\""
+    ],
+    "description": "Render a keyed list in the view."
+  },
+  "Kalm button": {
+    "prefix": "kalm-button",
+    "body": [
+      "button \"${1:Label}\" @click ${2:action}"
+    ],
+    "description": "Button with a click event."
+  },
+  "Kalm input binding": {
+    "prefix": "kalm-input",
+    "body": [
+      "input bind=${1:draft} placeholder=\"${2:Type...}\""
+    ],
+    "description": "Two-way bound input."
+  }
+}

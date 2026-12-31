@@ -1,0 +1,176 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vscode/main/extensions/textmate/syntaxes/tmLanguage.schema.json",
+  "name": "Kalm",
+  "scopeName": "source.kalm",
+  "fileTypes": ["kalm"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#function-definitions" },
+    { "include": "#events" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#function-calls" },
+    { "include": "#css-properties" },
+    { "include": "#selectors" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.kalm",
+          "match": "\\/\\/.*$"
+        },
+        {
+          "name": "comment.line.number-sign.kalm",
+          "match": "^\\s*#(?:\\s|$).*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "include": "#double-string" },
+        { "include": "#single-string" }
+      ]
+    },
+    "double-string": {
+      "name": "string.quoted.double.kalm",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.kalm",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.interpolation.kalm",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.interpolation.begin.kalm" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.section.interpolation.end.kalm" }
+          },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "single-string": {
+      "name": "string.quoted.single.kalm",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.kalm",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.interpolation.kalm",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.interpolation.begin.kalm" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.section.interpolation.end.kalm" }
+          },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "function-definitions": {
+      "patterns": [
+        {
+          "match": "\\b(fast\\s+fn|fn)\\s+([A-Za-z_$][\\w$]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.function.kalm" },
+            "2": { "name": "entity.name.function.kalm" }
+          }
+        }
+      ]
+    },
+    "events": {
+      "patterns": [
+        {
+          "match": "(@)([A-Za-z0-9_-]+)",
+          "captures": {
+            "1": { "name": "punctuation.definition.event.kalm" },
+            "2": { "name": "entity.name.function.event.kalm" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.kalm",
+          "match": "\\b(?:if|else|for|in|while|return|let|break|continue|and|or|not)\\b"
+        },
+        {
+          "name": "storage.type.kalm",
+          "match": "\\b(?:fn|fast|state|style|css|view|page|app|title)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.kalm",
+          "match": "\\b(?:true|false|null)\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "name": "meta.function-call.kalm",
+          "match": "\\b([A-Za-z_$][\\w$]*)(?=\\s*\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.call.kalm" }
+          }
+        }
+      ]
+    },
+    "css-properties": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z-][A-Za-z0-9-]*)(?=\\s*:)",
+          "captures": {
+            "1": { "name": "support.type.property-name.css" }
+          }
+        }
+      ]
+    },
+    "selectors": {
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.class.css",
+          "match": "\\.[A-Za-z0-9_-]+"
+        },
+        {
+          "name": "entity.other.attribute-name.id.css",
+          "match": "#[A-Za-z0-9_-]+"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.kalm",
+          "match": "\\b\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.kalm",
+          "match": "=>|==|!=|<=|>=|&&|\\|\\||\\+\\+|--|\\+?=|-?=|\\*=|/=|%=|[+\\-*/%=<>!?:.]"
+        }
+      ]
+    }
+  }
+}

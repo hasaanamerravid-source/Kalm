@@ -1,0 +1,71 @@
+{
+  "name": "kalm-lang",
+  "displayName": "Kalm Language",
+  "description": "Syntax highlighting, snippets, and indentation support for Kalm (.kalm) browser-language files.",
+  "version": "0.1.0",
+  "publisher": "hasaanamerravid",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://github.com/hasaanamerravid-source/Kalm",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hasaanamerravid-source/Kalm.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/hasaanamerravid-source/Kalm/issues"
+  },
+  "keywords": [
+    "kalm",
+    "programming-language",
+    "html",
+    "css",
+    "webassembly",
+    "browser"
+  ],
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "kalm",
+        "aliases": [
+          "Kalm",
+          "kalm"
+        ],
+        "extensions": [
+          ".kalm"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icon.png",
+          "dark": "./icon.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kalm",
+        "scopeName": "source.kalm",
+        "path": "./syntaxes/kalm.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "kalm",
+        "path": "./snippets/kalm.json"
+      }
+    ]
+  },
+  "scripts": {
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.2.1"
+  }
+}
