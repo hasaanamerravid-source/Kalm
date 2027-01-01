@@ -76,3 +76,9 @@ test("docs examples match example sources and compiled output", () => {
     );
   }
 });
+
+test("landing page does not claim untested task persistence", () => {
+  const index = fs.readFileSync(path.join(root, "docs/index.html"), "utf8");
+  assert.doesNotMatch(index, /persist/i);
+  assert.match(index, /Add, filter, complete, and delete task state in the reactive UI\./);
+});
