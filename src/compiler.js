@@ -1,4 +1,5 @@
 import { parseSource } from "./parser.js";
+import { resolveProgram } from "./resolver.js";
 import { Generator } from "./codegen.js";
 import { KalmError } from "./errors.js";
 import { KALM_LOGO_SVG } from "./logo.js";
@@ -22,9 +23,14 @@ function safeInlineStyle(source) {
 
 export function compile(source, options = {}) {
   let program;
+  let css;
+  let javascript;
 
   try {
-    program = parseSource(source);
+    program = resolveProgram(parseSource(source));
+    const generator = new Generator(program);
+    css = generator.css();
+    javascript = generator.javascript(options.target || "#app");
   } catch (error) {
     if (error instanceof KalmError) {
       error.source = source;
@@ -32,9 +38,6 @@ export function compile(source, options = {}) {
     throw error;
   }
 
-  const generator = new Generator(program);
-  const css = generator.css();
-  const javascript = generator.javascript(options.target || "#app");
   const title = program.title || "Kalm App";
   const language = options.language || "en";
   const favicon = `data:image/svg+xml,${encodeURIComponent(KALM_LOGO_SVG)}`;
@@ -69,7 +72,7 @@ ${safeInlineScript(javascript)}
 }
 
 export function check(source) {
-  const program = parseSource(source);
+  const program = resolveProgram(parseSource(source));
   return {
     ok: true,
     title: program.title,

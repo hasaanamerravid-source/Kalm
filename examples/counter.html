@@ -594,7 +594,7 @@ const Dew = (function dewRuntime() {
     flatten,
   };
 })();
-const __kalmApp = Dew.create(render);
+const __kalmApp = Dew.create(__kalmRender);
 const S = __kalmApp.state((() => {
   const count = 0;
   const step = 1;
@@ -613,7 +613,7 @@ function reset() {
   S.step = 1;
 }
 
-function render() {
+function __kalmRender() {
   return [
     Dew.h("main", {class: ["card"]}, [Dew.h("h1", {}, ["Kalm Counter"]), Dew.h("p", {class: ["sub"]}, ["A tiny reactive Kalm demo styled like the website."]), Dew.h("div", {class: ["count"]}, [`${S.count}`]), Dew.h("div", {class: ["row"]}, [Dew.h("button", {onClick: (event) => {
       change((-S.step));
@@ -634,7 +634,7 @@ if (typeof window !== "undefined") {
   window.__kalm = {
     S: S,
     app: __kalmApp,
-    render: render,
+    render: __kalmRender,
     functions: { change: change, reset: reset }
   };
 }

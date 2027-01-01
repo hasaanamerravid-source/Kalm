@@ -240,3 +240,63 @@ test("fast fibonacci example runs embedded WebAssembly", async () => {
 
   assert.equal(result.textContent, "317811");
 });
+
+test("locals are scoped to their own blocks and do not hide state", async () => {
+  const { document } = mount(`app "Scopes"
+
+state
+  x = 5
+
+view
+  p "{f()}"
+
+fn f
+  let before = x
+  if x > 0
+    let y = 1
+  for i in [1]
+    let x = 2
+    before += x
+  return x + before
+`);
+  await tick();
+
+  assert.equal(document.querySelector("p").textContent, "12");
+});
+
+test("a user function named render can be called from the view", async () => {
+  const { document } = mount(`app "Render Name"
+
+view
+  p "{render()}"
+
+fn render
+  return 42
+`);
+  await tick();
+
+  assert.equal(document.querySelector("p").textContent, "42");
+});
+
+test("shadowing parameters, globals, and functions does not hit a TDZ", async () => {
+  const { document } = mount(`app "Shadowing"
+
+view
+  p "{calculate(3)}"
+
+fn helper
+  return 7
+
+fn calculate(value)
+  let result = value
+  if true
+    let value = value + 10
+    result += value
+  let Math = Math.max(1, 2)
+  let helper = helper() + Math
+  return result + helper
+`);
+  await tick();
+
+  assert.equal(document.querySelector("p").textContent, "25");
+});

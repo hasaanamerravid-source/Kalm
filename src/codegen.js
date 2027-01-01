@@ -1,35 +1,7 @@
 import { decodeString } from "./lexer.js";
-import { parseExpression } from "./parser.js";
 import { dewRuntime } from "./runtime.js";
 import { generateWasm } from "./wasm.js";
 import { KalmError } from "./errors.js";
-
-class Scope {
-  constructor(stateNames, parent = null) {
-    this.stateNames = stateNames;
-    this.parent = parent;
-    this.locals = new Set();
-  }
-
-  declare(name) {
-    this.locals.add(name);
-  }
-
-  isLocal(name) {
-    if (this.locals.has(name)) return true;
-    return this.parent ? this.parent.isLocal(name) : false;
-  }
-
-  isState(name) {
-    if (this.isLocal(name)) return false;
-    if (this.parent) return this.parent.isState(name);
-    return this.stateNames.has(name);
-  }
-
-  child() {
-    return new Scope(this.stateNames, this);
-  }
-}
 
 class Writer {
   constructor(level = 1) {
@@ -73,39 +45,6 @@ const UNARY_OPERATORS = {
   "+": "+",
 };
 
-function collectLocalNames(statements, names = new Set()) {
-  for (const statement of statements || []) {
-    if (!statement) continue;
-
-    if (statement.type === "let") names.add(statement.name);
-    if (statement.type === "for") {
-      for (const name of statement.names) names.add(name);
-    }
-
-    if (statement.consequent) collectLocalNames(statement.consequent, names);
-    if (statement.alternate) collectLocalNames(statement.alternate, names);
-    if (statement.body) collectLocalNames(statement.body, names);
-  }
-
-  return names;
-}
-
-function unescapeInterpolation(text) {
-  let out = "";
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\\") {
-      const next = text[i + 1];
-      if (next === "\\" || next === '"' || next === "'") {
-        out += next;
-        i++;
-        continue;
-      }
-    }
-    out += text[i];
-  }
-  return out;
-}
-
 function eventPropertyName(eventName) {
   const name = String(eventName);
   return `on${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -114,113 +53,36 @@ function eventPropertyName(eventName) {
 export class Generator {
   constructor(program) {
     this.program = program;
-    this.stateNames = new Set(program.state.map((item) => item.name));
-    this.rootScope = new Scope(this.stateNames);
-    this.initializerScope = new Scope(new Set());
   }
 
   /* ------------------------------- strings ------------------------------- */
 
-  string(raw, scope) {
-    if (typeof raw !== "string") return JSON.stringify(String(raw ?? ""));
+  stringValue(value, initializer = false) {
+    if (!value) return JSON.stringify("");
+    if (!value.template) return JSON.stringify(decodeString(value.raw ?? ""));
 
-    let hasInterpolation = false;
-    for (let i = 0; i < raw.length - 1; i++) {
-      if (raw[i] !== "{") continue;
-      let backslashes = 0;
-      for (let j = i - 1; j >= 0 && raw[j] === "\\"; j--) backslashes++;
-      if (backslashes % 2 === 0) {
-        hasInterpolation = true;
-        break;
-      }
-    }
-
-    if (!hasInterpolation) {
-      return JSON.stringify(decodeString(raw));
-    }
-
-    const content = raw.slice(1, -1);
     let output = "`";
-
-    for (let i = 0; i < content.length; i++) {
-      const ch = content[i];
-
-      if (ch === "\\") {
-        output += ch + (content[i + 1] || "");
-        i++;
-        continue;
+    for (const part of value.template) {
+      if (part.type === "text") {
+        output += part.value;
+      } else {
+        output += "${" + this.expr(part.node, initializer) + "}";
       }
-
-      if (ch === "`") {
-        output += "\\`";
-        continue;
-      }
-
-      if (ch === "$" && content[i + 1] === "{") {
-        output += "\\${";
-        i++;
-        continue;
-      }
-
-      if (ch === "{") {
-        let depth = 1;
-        let quote = null;
-        let end = -1;
-
-        for (let j = i + 1; j < content.length; j++) {
-          const current = content[j];
-
-          if (current === "\\") {
-            j++;
-            continue;
-          }
-
-          if (quote) {
-            if (current === quote) quote = null;
-            continue;
-          }
-
-          if (current === '"' || current === "'" || current === "`") {
-            quote = current;
-          } else if (current === "{") {
-            depth++;
-          } else if (current === "}") {
-            depth--;
-            if (depth === 0) {
-              end = j;
-              break;
-            }
-          }
-        }
-
-        if (end === -1) {
-          throw new KalmError("A string interpolation is missing its closing }.");
-        }
-
-        const expressionText = unescapeInterpolation(content.slice(i + 1, end));
-        const expression = parseExpression(expressionText);
-        output += "${" + this.expr(expression, scope) + "}";
-        i = end;
-        continue;
-      }
-
-      output += ch;
     }
-
     output += "`";
     return output;
   }
 
-  objectKey(key, scope) {
+  objectKey(key, initializer = false) {
     if (key.type === "identifier") return JSON.stringify(key.value);
     if (key.type === "number") return key.value;
     if (key.type === "string") return JSON.stringify(decodeString(key.raw));
-    return this.expr(key, scope);
+    return this.expr(key, initializer);
   }
 
   /* ------------------------------ expressions ----------------------------- */
 
-  expr(node, scope = this.rootScope) {
+  expr(node, initializer = false) {
     if (node == null) return "null";
 
     switch (node.type) {
@@ -228,7 +90,7 @@ export class Generator {
         return node.value;
 
       case "string":
-        return this.string(node.raw, scope);
+        return this.stringValue(node, initializer);
 
       case "boolean":
         return node.value ? "true" : "false";
@@ -237,85 +99,86 @@ export class Generator {
         return "null";
 
       case "identifier": {
-        const name = node.value;
-        if (scope.isState(name)) return `S.${name}`;
-        return name;
+        if (node.binding?.kind === "state") {
+          return initializer ? node.value : `S.${node.value}`;
+        }
+        return node.binding?.jsName || node.value;
       }
 
       case "member": {
-        const object = this.expr(node.object, scope);
+        const object = this.expr(node.object, initializer);
         if (node.computed) {
-          return `${object}[${this.expr(node.property, scope)}]`;
+          return `${object}[${this.expr(node.property, initializer)}]`;
         }
         return `${object}.${node.property.value}`;
       }
 
       case "call": {
-        const callee = this.expr(node.callee, scope);
-        const args = node.args.map((arg) => this.expr(arg, scope)).join(", ");
+        const callee = this.expr(node.callee, initializer);
+        const args = node.args.map((arg) => this.expr(arg, initializer)).join(", ");
         return `${callee}(${args})`;
       }
 
       case "array":
-        return `[${node.elements.map((item) => this.expr(item, scope)).join(", ")}]`;
+        return `[${node.elements.map((item) => this.expr(item, initializer)).join(", ")}]`;
 
       case "object": {
         const properties = node.properties
-          .map((property) => `${this.objectKey(property.key, scope)}: ${this.expr(property.value, scope)}`)
+          .map((property) => `${this.objectKey(property.key, initializer)}: ${this.expr(property.value, initializer)}`)
           .join(", ");
         return `{${properties}}`;
       }
 
       case "unary": {
         const operator = UNARY_OPERATORS[node.operator] || node.operator;
-        return `(${operator}${this.expr(node.argument, scope)})`;
+        return `(${operator}${this.expr(node.argument, initializer)})`;
       }
 
       case "binary": {
         const operator = BINARY_OPERATORS[node.operator] || node.operator;
-        return `(${this.expr(node.left, scope)} ${operator} ${this.expr(node.right, scope)})`;
+        return `(${this.expr(node.left, initializer)} ${operator} ${this.expr(node.right, initializer)})`;
       }
 
       case "ternary":
-        return `(${this.expr(node.test, scope)} ? ${this.expr(node.consequent, scope)} : ${this.expr(node.alternate, scope)})`;
+        return `(${this.expr(node.test, initializer)} ? ${this.expr(node.consequent, initializer)} : ${this.expr(node.alternate, initializer)})`;
 
       default:
-        throw new KalmError(`Cannot generate code for expression type "${node.type}".`);
+        throw new KalmError(`Cannot generate code for expression type "${node.type}".`, node.line);
     }
   }
 
   /* ------------------------------ statements ------------------------------ */
 
-  statementsToText(statements, scope, level = 2) {
+  statementsToText(statements, level = 2) {
     const writer = new Writer(level);
-    this.statements(statements, scope, writer);
+    this.statements(statements, writer);
     return writer.toString();
   }
 
-  statements(statements, scope, writer) {
+  statements(statements, writer) {
     for (const statement of statements || []) {
-      this.statement(statement, scope, writer);
+      this.statement(statement, writer);
     }
   }
 
-  statement(node, scope, writer) {
+  statement(node, writer) {
     switch (node.type) {
       case "let":
-        writer.line(`let ${node.name} = ${this.expr(node.value, scope)};`);
+        writer.line(`let ${node.binding?.jsName || node.name} = ${this.expr(node.value)};`);
         return;
 
       case "assign": {
-        const target = this.expr(node.target, scope);
-        writer.line(`${target} ${node.op} ${this.expr(node.value, scope)};`);
+        const target = this.expr(node.target);
+        writer.line(`${target} ${node.op} ${this.expr(node.value)};`);
         return;
       }
 
       case "expression":
-        writer.line(`${this.expr(node.expression, scope)};`);
+        writer.line(`${this.expr(node.expression)};`);
         return;
 
       case "return":
-        writer.line(node.argument ? `return ${this.expr(node.argument, scope)};` : "return;");
+        writer.line(node.argument ? `return ${this.expr(node.argument)};` : "return;");
         return;
 
       case "break":
@@ -327,15 +190,15 @@ export class Generator {
         return;
 
       case "if": {
-        writer.line(`if (${this.expr(node.condition, scope)}) {`);
+        writer.line(`if (${this.expr(node.condition)}) {`);
         writer.level++;
-        this.statements(node.consequent, scope, writer);
+        this.statements(node.consequent, writer);
         writer.level--;
 
         if (node.alternate && node.alternate.length) {
           writer.line("} else {");
           writer.level++;
-          this.statements(node.alternate, scope, writer);
+          this.statements(node.alternate, writer);
           writer.level--;
         }
 
@@ -344,24 +207,27 @@ export class Generator {
       }
 
       case "while": {
-        writer.line(`while (${this.expr(node.condition, scope)}) {`);
+        writer.line(`while (${this.expr(node.condition)}) {`);
         writer.level++;
-        this.statements(node.body, scope, writer);
+        this.statements(node.body, writer);
         writer.level--;
         writer.line("}");
         return;
       }
 
       case "for": {
-        const iterable = this.expr(node.iterable, scope);
-        if (node.names.length === 1) {
-          writer.line(`for (const ${node.names[0]} of ${iterable}) {`);
+        const iterable = this.expr(node.iterable);
+        const names = (node.bindings || node.names.map((name) => ({ jsName: name }))).map(
+          (binding) => binding.jsName || binding.name
+        );
+        if (names.length === 1) {
+          writer.line(`for (const ${names[0]} of ${iterable}) {`);
         } else {
-          const [valueName, indexName] = node.names;
+          const [valueName, indexName] = names;
           writer.line(`for (const [${indexName}, ${valueName}] of ${iterable}.entries()) {`);
         }
         writer.level++;
-        this.statements(node.body, scope, writer);
+        this.statements(node.body, writer);
         writer.level--;
         writer.line("}");
         return;
@@ -373,11 +239,7 @@ export class Generator {
   }
 
   function(functionNode, nameOverride = null) {
-    const scope = new Scope(this.stateNames);
-    for (const param of functionNode.params) scope.declare(param);
-    for (const name of collectLocalNames(functionNode.body)) scope.declare(name);
-
-    const body = this.statementsToText(functionNode.body, scope, 1);
+    const body = this.statementsToText(functionNode.body, 1);
     const functionName = nameOverride || functionNode.name;
     return `function ${functionName}(${functionNode.params.join(", ")}) {\n${body}\n}`;
   }
@@ -388,7 +250,7 @@ export class Generator {
     // Declare state values in order so later initializers can safely reference
     // earlier ones without needing the reactive proxy before it exists.
     const declarations = this.program.state.map((item) => {
-      return `  const ${item.name} = ${this.expr(item.value, this.initializerScope)};`;
+      return `  const ${item.name} = ${this.expr(item.value, true)};`;
     });
     const properties = this.program.state.map((item) => {
       return `  ${JSON.stringify(item.name)}: ${item.name}`;
@@ -399,11 +261,11 @@ export class Generator {
 
   /* --------------------------------- view -------------------------------- */
 
-  attributeValue(value, scope) {
+  attributeValue(value, initializer = false) {
     if (!value) return "true";
     if (value.kind === "boolean") return "true";
-    if (value.kind === "string") return this.string(value.raw, scope);
-    if (value.kind === "expression") return this.expr(value.node, scope);
+    if (value.kind === "string") return this.stringValue(value, initializer);
+    if (value.kind === "expression") return this.expr(value.node, initializer);
     return "null";
   }
 
@@ -413,38 +275,36 @@ export class Generator {
     return decodeString(attribute.value.raw);
   }
 
-  view(node, scope = this.rootScope) {
+  view(node) {
     switch (node.type) {
       case "view-text":
-        return this.string(node.raw, scope);
+        return this.stringValue(node);
 
       case "view-if": {
-        const condition = this.expr(node.condition, scope);
-        const thenChildren = node.consequent.map((child) => this.view(child, scope)).join(", ");
+        const condition = this.expr(node.condition);
+        const thenChildren = node.consequent.map((child) => this.view(child)).join(", ");
         const elseChildren = node.alternate
-          ? node.alternate.map((child) => this.view(child, scope)).join(", ")
+          ? node.alternate.map((child) => this.view(child)).join(", ")
           : "";
         return `Dew.when(${condition}, () => [${thenChildren}], () => [${elseChildren}])`;
       }
 
       case "view-for": {
-        const loopScope = scope.child();
-        for (const name of node.names) loopScope.declare(name);
-        const iterable = this.expr(node.iterable, scope);
+        const iterable = this.expr(node.iterable);
         const params = node.names.join(", ");
-        const children = node.children.map((child) => this.view(child, loopScope)).join(", ");
+        const children = node.children.map((child) => this.view(child)).join(", ");
         return `Dew.each(${iterable}, (${params}) => [${children}])`;
       }
 
       case "element":
-        return this.element(node, scope);
+        return this.element(node);
 
       default:
         throw new KalmError(`Cannot generate code for view node "${node.type}".`, node.line);
     }
   }
 
-  element(node, scope) {
+  element(node) {
     const properties = new Map();
     const classParts = [];
     const eventChunks = new Map();
@@ -459,7 +319,7 @@ export class Generator {
 
     for (const attribute of node.attributes) {
       if (attribute.name === "class") {
-        classParts.push(this.attributeValue(attribute.value, scope));
+        classParts.push(this.attributeValue(attribute.value));
         continue;
       }
 
@@ -468,7 +328,7 @@ export class Generator {
           throw new KalmError("bind needs a state variable, for example: bind=draft", node.line);
         }
 
-        const target = this.expr(attribute.value.node, scope);
+        const target = this.expr(attribute.value.node);
         const inputType = this.staticAttribute(node, "type");
 
         if (inputType === "checkbox") {
@@ -484,14 +344,12 @@ export class Generator {
         continue;
       }
 
-      const value = this.attributeValue(attribute.value, scope);
+      const value = this.attributeValue(attribute.value);
       properties.set(attribute.name, value);
     }
 
     for (const event of node.events) {
-      const handlerScope = scope.child();
-      handlerScope.declare("event");
-      const body = this.statementsToText(event.statements, handlerScope, 3);
+      const body = this.statementsToText(event.statements, 3);
       addEventChunk(event.name, body);
     }
 
@@ -513,15 +371,15 @@ export class Generator {
       .join(", ");
 
     const children = [];
-    for (const text of node.texts) children.push(this.string(text.raw, scope));
-    for (const child of node.children) children.push(this.view(child, scope));
+    for (const text of node.texts) children.push(this.stringValue(text));
+    for (const child of node.children) children.push(this.view(child));
 
     return `Dew.h(${JSON.stringify(node.tag)}, {${propertyText}}, [${children.join(", ")}])`;
   }
 
   renderFunction() {
-    const body = this.program.view.map((node) => this.view(node, this.rootScope)).join(",\n");
-    return `function render() {\n  return [\n${body ? `    ${body}` : ""}\n  ];\n}`;
+    const body = this.program.view.map((node) => this.view(node)).join(",\n");
+    return `function __kalmRender() {\n  return [\n${body ? `    ${body}` : ""}\n  ];\n}`;
   }
 
   /* --------------------------------- css --------------------------------- */
@@ -599,7 +457,7 @@ ${wrappers}
     return `"use strict";
 
 const Dew = (${runtimeSource})();
-const __kalmApp = Dew.create(render);
+const __kalmApp = Dew.create(__kalmRender);
 const S = __kalmApp.state(${state});
 
 ${wasmSetup}${functions}
@@ -611,7 +469,7 @@ if (typeof window !== "undefined") {
   window.__kalm = {
     S: S,
     app: __kalmApp,
-    render: render,
+    render: __kalmRender,
     functions: { ${functionExports} }
   };
 }

@@ -7,18 +7,23 @@ const JAVASCRIPT_RESERVED = new Set([
   "function", "if", "import", "in", "instanceof", "let", "new", "null",
   "return", "super", "switch", "this", "throw", "true", "try", "typeof",
   "var", "void", "while", "with", "yield", "enum", "await", "async", "static",
-  "undefined", "NaN", "Infinity",
+  "undefined", "NaN", "Infinity", "implements", "interface", "package",
+  "private", "protected", "public", "eval", "arguments",
 ]);
 
 // Names owned by the generated runtime. User bindings with these names would
-// shadow the generated state object or application handle.
-const KALM_RUNTIME_RESERVED = new Set(["S", "Dew", "__kalmApp"]);
+// shadow the generated state object, application handle, or helper functions.
+const KALM_RUNTIME_RESERVED = new Set(["S", "Dew", "__kalmApp", "__dewRaw"]);
 
 function assertBindingName(name, line, kind = "name") {
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
     throw new KalmError(`"${name}" is not a valid ${kind}.`, line);
   }
-  if (JAVASCRIPT_RESERVED.has(name) || KALM_RUNTIME_RESERVED.has(name)) {
+  if (
+    JAVASCRIPT_RESERVED.has(name) ||
+    KALM_RUNTIME_RESERVED.has(name) ||
+    name.startsWith("__kalm")
+  ) {
     throw new KalmError(
       `"${name}" is reserved and cannot be used as a ${kind}.`,
       line,
@@ -72,6 +77,10 @@ class ExpressionParser {
     throw new KalmError(message, this.line, hint);
   }
 
+  make(node) {
+    return { ...node, line: this.line };
+  }
+
   peek(offset = 0) {
     return this.tokens[Math.min(this.pos + offset, this.tokens.length - 1)];
   }
@@ -117,7 +126,7 @@ class ExpressionParser {
       const consequent = this.parseTernary();
       this.consume(":");
       const alternate = this.parseTernary();
-      return { type: "ternary", test, consequent, alternate };
+      return this.make({ type: "ternary", test, consequent, alternate });
     }
     return test;
   }
@@ -127,7 +136,7 @@ class ExpressionParser {
     while (this.is("||") || this.is("or")) {
       const operator = this.next().value;
       const right = this.parseAnd();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -137,7 +146,7 @@ class ExpressionParser {
     while (this.is("&&") || this.is("and")) {
       const operator = this.next().value;
       const right = this.parseEquality();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -147,7 +156,7 @@ class ExpressionParser {
     while (this.is("==") || this.is("!=") || this.is("===") || this.is("!==")) {
       const operator = this.next().value;
       const right = this.parseComparison();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -157,7 +166,7 @@ class ExpressionParser {
     while (this.is("<") || this.is(">") || this.is("<=") || this.is(">=")) {
       const operator = this.next().value;
       const right = this.parseAdditive();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -167,7 +176,7 @@ class ExpressionParser {
     while (this.is("+") || this.is("-")) {
       const operator = this.next().value;
       const right = this.parseMultiplicative();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -177,7 +186,7 @@ class ExpressionParser {
     while (this.is("*") || this.is("/") || this.is("%")) {
       const operator = this.next().value;
       const right = this.parseUnary();
-      left = { type: "binary", operator, left, right };
+      left = this.make({ type: "binary", operator, left, right });
     }
     return left;
   }
@@ -186,7 +195,7 @@ class ExpressionParser {
     if (this.is("!") || this.is("-") || this.is("+") || this.is("not")) {
       const operator = this.next().value;
       const argument = this.parseUnary();
-      return { type: "unary", operator, argument };
+      return this.make({ type: "unary", operator, argument });
     }
     return this.parsePostfix();
   }
@@ -201,17 +210,17 @@ class ExpressionParser {
         if (property.type !== "identifier") {
           this.error("Expected a property name after '.'.");
         }
-        node = {
+        node = this.make({
           type: "member",
           object: node,
           property: { type: "identifier", value: property.value },
           computed: false,
-        };
+        });
       } else if (this.is("[")) {
         this.next();
         const index = this.parseTernary();
         this.consume("]");
-        node = { type: "member", object: node, property: index, computed: true };
+        node = this.make({ type: "member", object: node, property: index, computed: true });
       } else if (this.is("(")) {
         this.next();
         const args = [];
@@ -222,7 +231,7 @@ class ExpressionParser {
           } while (this.is(",") && this.next());
         }
         this.consume(")");
-        node = { type: "call", callee: node, args };
+        node = this.make({ type: "call", callee: node, args });
       } else {
         break;
       }
@@ -236,20 +245,20 @@ class ExpressionParser {
 
     if (token.type === "number") {
       this.next();
-      return { type: "number", value: token.value };
+      return this.make({ type: "number", value: token.value });
     }
 
     if (token.type === "string") {
       this.next();
-      return { type: "string", raw: token.raw, value: token.value };
+      return this.make({ type: "string", raw: token.raw, value: token.value });
     }
 
     if (token.type === "identifier") {
       this.next();
-      if (token.value === "true") return { type: "boolean", value: true };
-      if (token.value === "false") return { type: "boolean", value: false };
-      if (token.value === "null") return { type: "null" };
-      return { type: "identifier", value: token.value };
+      if (token.value === "true") return this.make({ type: "boolean", value: true });
+      if (token.value === "false") return this.make({ type: "boolean", value: false });
+      if (token.value === "null") return this.make({ type: "null" });
+      return this.make({ type: "identifier", value: token.value });
     }
 
     if (this.is("[")) {
@@ -262,7 +271,7 @@ class ExpressionParser {
         } while (this.is(",") && this.next());
       }
       this.consume("]");
-      return { type: "array", elements };
+      return this.make({ type: "array", elements });
     }
 
     if (this.is("{")) {
@@ -288,7 +297,7 @@ class ExpressionParser {
         } while (this.is(",") && this.next());
       }
       this.consume("}");
-      return { type: "object", properties };
+      return this.make({ type: "object", properties });
     }
 
     if (this.is("(")) {
@@ -304,6 +313,108 @@ class ExpressionParser {
 
 export function parseExpression(input, line = null) {
   return new ExpressionParser(input, line).parse();
+}
+
+function unescapeInterpolation(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") {
+      const next = text[i + 1];
+      if (next === "\\" || next === '"' || next === "'") {
+        out += next;
+        i++;
+        continue;
+      }
+    }
+    out += text[i];
+  }
+  return out;
+}
+
+// Parse the {...} expressions embedded in a quoted string. Returns null when
+// the string has no interpolation, otherwise a list of text and expression
+// parts that both the resolver and code generator can reuse.
+export function parseStringTemplate(raw, line = null) {
+  if (typeof raw !== "string" || raw.length < 2) return null;
+
+  const content = raw.slice(1, -1);
+  const parts = [];
+  let text = "";
+  let found = false;
+
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i];
+
+    if (ch === "\\") {
+      text += ch + (content[i + 1] || "");
+      i++;
+      continue;
+    }
+
+    if (ch === "`") {
+      text += "\\`";
+      continue;
+    }
+
+    if (ch === "$" && content[i + 1] === "{") {
+      text += "\\${";
+      i++;
+      continue;
+    }
+
+    if (ch === "{") {
+      let depth = 1;
+      let quote = null;
+      let end = -1;
+
+      for (let j = i + 1; j < content.length; j++) {
+        const current = content[j];
+
+        if (current === "\\") {
+          j++;
+          continue;
+        }
+
+        if (quote) {
+          if (current === quote) quote = null;
+          continue;
+        }
+
+        if (current === '"' || current === "'" || current === "`") {
+          quote = current;
+        } else if (current === "{") {
+          depth++;
+        } else if (current === "}") {
+          depth--;
+          if (depth === 0) {
+            end = j;
+            break;
+          }
+        }
+      }
+
+      if (end === -1) {
+        throw new KalmError("A string interpolation is missing its closing }.", line);
+      }
+
+      const expressionText = unescapeInterpolation(content.slice(i + 1, end));
+      const expression = parseExpression(expressionText, line);
+      if (text) {
+        parts.push({ type: "text", value: text });
+        text = "";
+      }
+      parts.push({ type: "expression", node: expression });
+      found = true;
+      i = end;
+      continue;
+    }
+
+    text += ch;
+  }
+
+  if (!found) return null;
+  if (text) parts.push({ type: "text", value: text });
+  return parts;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -474,6 +585,14 @@ export function parseStatementList(nodes) {
     const node = nodes[i];
     const text = node.text;
 
+    if (/^else(\s|$)/.test(text)) {
+      throw new KalmError(
+        '"else" needs a matching "if" at the same indentation level.',
+        node.line,
+        "Move the else directly after its if block, or remove it."
+      );
+    }
+
     if (/^if(\s|$)/.test(text)) {
       const conditionText = text.replace(/^if\s*/, "").trim();
       const ifNode = {
@@ -613,7 +732,7 @@ function parseElementLine(node) {
 
     if (rest[i] === '"' || rest[i] === "'") {
       const string = readQuotedString(rest, i);
-      texts.push({ type: "view-text", raw: string.raw });
+      texts.push({ type: "view-text", raw: string.raw, line });
       i = string.end;
       continue;
     }
@@ -707,6 +826,14 @@ export function parseViewList(nodes) {
   for (let i = 0; i < nodes.length; ) {
     const node = nodes[i];
     const text = node.text;
+
+    if (/^else(\s|$)/.test(text)) {
+      throw new KalmError(
+        '"else" needs a matching "if" at the same indentation level.',
+        node.line,
+        "Move the else directly after its if block, or remove it."
+      );
+    }
 
     if (/^if(\s|$)/.test(text)) {
       const ifNode = {
@@ -852,8 +979,16 @@ function parseFunction(node) {
   let parameterText = header.slice(name.length).trim();
 
   if (parameterText.startsWith("(")) {
-    const close = parameterText.lastIndexOf(")");
+    const close = parameterText.indexOf(")");
     if (close === -1) throw new KalmError("Missing closing ) in function parameters.", node.line);
+    const trailing = parameterText.slice(close + 1).trim();
+    if (trailing) {
+      throw new KalmError(
+        `Unexpected text after function parameters: "${trailing}".`,
+        node.line,
+        "Put each statement on its own indented line below the function header."
+      );
+    }
     parameterText = parameterText.slice(1, close);
   }
 

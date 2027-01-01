@@ -642,7 +642,7 @@ const Dew = (function dewRuntime() {
     flatten,
   };
 })();
-const __kalmApp = Dew.create(render);
+const __kalmApp = Dew.create(__kalmRender);
 const S = __kalmApp.state((() => {
   const display = "0";
   const previous = null;
@@ -735,7 +735,7 @@ function formatNumber(value) {
   return String(rounded);
 }
 
-function render() {
+function __kalmRender() {
   return [
     Dew.h("main", {class: ["calculator"]}, [Dew.h("div", {class: ["brand"]}, [Dew.h("span", {}, ["Kalm Calc"]), Dew.h("span", {}, ["fast UI"])]), Dew.h("div", {class: ["screen"]}, [`${S.display}`]), Dew.h("div", {class: ["keys"]}, [Dew.h("button", {onClick: (event) => {
       clearAll();
@@ -784,7 +784,7 @@ if (typeof window !== "undefined") {
   window.__kalm = {
     S: S,
     app: __kalmApp,
-    render: render,
+    render: __kalmRender,
     functions: { inputDigit: inputDigit, inputDot: inputDot, choose: choose, equals: equals, clearAll: clearAll, toggleSign: toggleSign, percent: percent, formatNumber: formatNumber }
   };
 }
