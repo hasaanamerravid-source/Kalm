@@ -72,7 +72,15 @@ ${safeInlineScript(javascript)}
 }
 
 export function check(source) {
-  const program = resolveProgram(parseSource(source));
+  let program;
+  try {
+    program = resolveProgram(parseSource(source));
+  } catch (error) {
+    if (error instanceof KalmError) {
+      error.source = source;
+    }
+    throw error;
+  }
   return {
     ok: true,
     title: program.title,

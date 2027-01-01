@@ -105,3 +105,18 @@ test("fast functions are embedded and wrapped in generated JavaScript", () => {
   assert.match(result.js, /return __kalmJs_fib\(n\)/);
   assert.match(result.html, /<title>Kalm Fast Fibonacci<\/title>/);
 });
+
+test("fast unary minus and plus coerce boolean operands to f64", () => {
+  const exports = wasmExports(`
+app "W"
+fast fn negate(n)
+  return -(n > 0)
+fast fn plus(n)
+  return +(n > 0)
+`);
+
+  assert.equal(exports.negate(5), -1);
+  assert.equal(exports.negate(-5), -0);
+  assert.equal(exports.plus(5), 1);
+  assert.equal(exports.plus(-5), 0);
+});

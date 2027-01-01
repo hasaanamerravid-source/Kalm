@@ -337,6 +337,15 @@ export class Generator {
         } else if (node.tag === "select") {
           properties.set("value", target);
           addEventChunk("change", `${target} = event.target.value;`);
+        } else if (inputType === "radio") {
+          // A radio group binds one state value; each radio is checked when
+          // its own value matches the bound state.
+          const radioValue = this.staticAttribute(node, "value");
+          const checked = radioValue == null
+            ? "false"
+            : `(${target} === ${JSON.stringify(radioValue)})`;
+          properties.set("checked", checked);
+          addEventChunk("change", `${target} = event.target.value;`);
         } else if (inputType === "number" || inputType === "range") {
           properties.set("value", target);
           addEventChunk(

@@ -917,6 +917,10 @@ export function parseViewList(nodes) {
 
     if (text.startsWith('"') || text.startsWith("'")) {
       const string = readQuotedString(text, 0);
+      const trailing = text.slice(string.end).trim();
+      if (trailing) {
+        throw new KalmError(`Unexpected text after a view text: "${trailing}"`, node.line);
+      }
       result.push({ type: "view-text", raw: string.raw, line: node.line });
       i++;
       continue;
@@ -1057,7 +1061,16 @@ export function parseSource(source) {
     if (/^(app|title)(\s|$)/.test(text)) {
       const rest = text.replace(/^(app|title)\s*/, "").trim();
       if (!rest) throw new KalmError("The app needs a title, for example: app \"My App\"", node.line);
-      program.title = rest.startsWith('"') || rest.startsWith("'") ? decodeString(readQuotedString(rest, 0).raw, node.line) : rest;
+      if (rest.startsWith('"') || rest.startsWith("'")) {
+        const string = readQuotedString(rest, 0);
+        const trailing = rest.slice(string.end).trim();
+        if (trailing) {
+          throw new KalmError(`Unexpected text after the app title: "${trailing}"`, node.line);
+        }
+        program.title = decodeString(string.raw, node.line);
+      } else {
+        program.title = rest;
+      }
       continue;
     }
 

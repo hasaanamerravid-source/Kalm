@@ -335,7 +335,14 @@ class Resolver {
           if (ctx.calls) ctx.calls.add(calleeName);
           if (ctx.initializer) this.checkInitializerCall(node, calleeName, ctx);
         }
-        for (const argument of node.args) this.resolveExpression(argument, scope, ctx);
+        for (const argument of node.args) {
+          this.resolveExpression(argument, scope, ctx);
+          if (argument.type === "identifier" && argument.binding?.kind === "function") {
+            if (ctx.initializer) {
+              this.checkInitializerCall(argument, argument.binding.name, ctx);
+            }
+          }
+        }
         return;
       }
 

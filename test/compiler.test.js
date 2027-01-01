@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { compile, check } from "../src/compiler.js";
+import { compile, check, KalmError } from "../src/compiler.js";
 import { parseSource } from "../src/parser.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -464,5 +464,45 @@ test("string template text rejects incomplete unicode and hex escapes", () => {
   assert.throws(
     () => compile('app "T"\nstate\n  n = 1\nview\n  p "x {n} \\x4"'),
     (error) => /Invalid escape/.test(error.message)
+  );
+});
+
+test("check attaches the source to parse and resolution errors", () => {
+  assert.throws(
+    () => check('app "T"\nview\n  p "{nope}"\n'),
+    (error) => error instanceof KalmError && error.source === 'app "T"\nview\n  p "{nope}"\n'
+  );
+  assert.throws(
+    () => check('app "T"\nstate\n  n = 0x\nview\n  p "x"'),
+    (error) => error instanceof KalmError && /not a valid number/.test(error.message)
+  );
+});
+
+test("resolver rejects state initializers that pass state-reading or fast functions as arguments", () => {
+  assert.throws(
+    () => compile(`app "T"\nstate\n  b = 2\n  a = run(compute)\nview\n  p "{a}"\nfn run(cb)\n  return cb()\nfn compute\n  return b + 1`),
+    /initialization/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  a = run(fib)\nview\n  p "{a}"\nfn run(cb)\n  return cb()\nfast fn fib(n)\n  return n`),
+    /WebAssembly|initialization/
+  );
+  assert.throws(
+    () => compile(`app "T"\nstate\n  b = 2\n  a = run(other)\nview\n  p "{a}"\nfn run(cb)\n  return cb()\nfn other\n  return b`),
+    /initialization/
+  );
+});
+
+test("parser rejects trailing junk after the app title", () => {
+  assert.throws(
+    () => compile('app "T" junk\nview\n  p "x"'),
+    (error) => /Unexpected text after the app title/.test(error.message)
+  );
+});
+
+test("parser rejects trailing junk after a standalone view text", () => {
+  assert.throws(
+    () => compile('app "T"\nview\n  "top" junkjunk'),
+    (error) => /Unexpected text after a view text/.test(error.message)
   );
 });

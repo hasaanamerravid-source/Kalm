@@ -144,7 +144,9 @@ class WasmFunctionCompiler {
 
       case "unary": {
         if (node.operator === "-" || node.operator === "+") {
-          this.compileExpression(node.argument);
+          // Unary minus/plus operate on f64 values, so coerce boolean
+          // operands (e.g. from comparisons) before negating.
+          this.compileNumeric(node.argument);
           if (node.operator === "-") this.emit(OP.F64_NEG);
           return "f64";
         }

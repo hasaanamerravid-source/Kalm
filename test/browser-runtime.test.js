@@ -116,6 +116,51 @@ view
   assert.equal(window.__kalm.S.fired, 1);
 });
 
+test("camelCase custom events keep their case", async () => {
+  const { document, window } = mount(`app "Camel"
+
+state
+  fired = 0
+
+view
+  main
+    button "Ping" @myEvent fired += 1
+`);
+  await tick();
+
+  const button = document.querySelector("button");
+  button.dispatchEvent(new window.CustomEvent("myEvent", { bubbles: true }));
+  await tick();
+  assert.equal(window.__kalm.S.fired, 1);
+});
+
+test("radio inputs bind to state and sync checked", async () => {
+  const { document, window } = mount(`app "Radio"
+
+state
+  choice = "b"
+
+view
+  main
+    input type="radio" name="c" value="a" bind=choice
+    input type="radio" name="c" value="b" bind=choice
+    p "choice={choice}"
+`);
+  await tick();
+
+  const inputs = document.querySelectorAll("input");
+  assert.equal(inputs[0].checked, false);
+  assert.equal(inputs[1].checked, true);
+
+  inputs[0].checked = true;
+  inputs[0].dispatchEvent(new window.Event("change", { bubbles: true }));
+  await tick();
+
+  assert.equal(window.__kalm.S.choice, "a");
+  assert.equal(inputs[0].checked, true);
+  assert.equal(inputs[1].checked, false);
+});
+
 test("tasks support adding, filtering, toggling, and deleting", async () => {
   const { document, window } = mount(example("tasks.kalm"));
   await tick();
