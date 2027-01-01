@@ -362,9 +362,30 @@ export function dewRuntime() {
     const oldList = oldChildren || [];
     const newList = newChildren || [];
     const oldKeyed = new Map();
+    const seenKeys = new Set();
+    const duplicateKeys = new Set();
 
     for (const child of oldList) {
-      if (child && child.key != null) oldKeyed.set(child.key, child);
+      if (child && child.key != null) {
+        let bucket = oldKeyed.get(child.key);
+        if (!bucket) {
+          bucket = [];
+          oldKeyed.set(child.key, bucket);
+        }
+        bucket.push(child);
+      }
+    }
+
+    for (const child of newList) {
+      if (!child || child.key == null) continue;
+      if (seenKeys.has(child.key)) duplicateKeys.add(child.key);
+      else seenKeys.add(child.key);
+    }
+
+    for (const key of duplicateKeys) {
+      console.warn(
+        `Kalm: duplicate key ${String(key)} in a keyed list. Give each item a unique key.`
+      );
     }
 
     const reused = new Set();
@@ -375,7 +396,9 @@ export function dewRuntime() {
       let oldChild = null;
 
       if (nextChild.key != null && oldKeyed.has(nextChild.key)) {
-        oldChild = oldKeyed.get(nextChild.key);
+        const bucket = oldKeyed.get(nextChild.key);
+        oldChild = bucket.shift() || null;
+        if (!bucket.length) oldKeyed.delete(nextChild.key);
       } else if (
         nextChild.key == null &&
         i < oldList.length &&

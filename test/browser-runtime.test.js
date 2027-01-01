@@ -300,3 +300,84 @@ fn calculate(value)
 
   assert.equal(document.querySelector("p").textContent, "25");
 });
+
+test("duplicate keys warn and keep every keyed item in sync", async () => {
+  const { document, window } = mount(`app "Duplicate Keys"
+
+state
+  items = [1, 2]
+
+view
+  ul
+    for item in items
+      li key=item "{item}"
+`);
+  await tick();
+
+  const labels = () => [...document.querySelectorAll("li")].map((li) => li.textContent).join(",");
+  const warnings = [];
+  window.console.warn = (...args) => warnings.push(args.join(" "));
+  const S = window.__kalm.S;
+  assert.equal(labels(), "1,2");
+
+  S.items = [1, 1, 2];
+  await tick();
+  assert.equal(labels(), "1,1,2");
+  assert.equal(document.querySelectorAll("li").length, 3);
+  assert.ok(warnings.some((message) => /duplicate/i.test(message)));
+
+  S.items = [2, 1, 1];
+  await tick();
+  assert.equal(labels(), "2,1,1");
+  assert.equal(document.querySelectorAll("li").length, 3);
+
+  S.items = [1, 1, 2];
+  await tick();
+  assert.equal(labels(), "1,1,2");
+  assert.equal(document.querySelectorAll("li").length, 3);
+});
+
+test("numeric bind uses valueAsNumber and maps an empty field to null", async () => {
+  const { document, window } = mount(`app "Number Binding"
+
+state
+  n = 1
+
+view
+  main
+    input type="number" bind=n
+    input type="range" bind=n min="0" max="10"
+    p "{n + 1}"
+`);
+  await tick();
+
+  const numberInput = document.querySelector('input[type="number"]');
+  const rangeInput = document.querySelector('input[type="range"]');
+  const output = document.querySelector("p");
+  const S = window.__kalm.S;
+
+  assert.equal(numberInput.value, "1");
+  assert.equal(S.n, 1);
+  assert.equal(output.textContent, "2");
+
+  numberInput.value = "5";
+  numberInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+  await tick();
+  assert.equal(S.n, 5);
+  assert.equal(typeof S.n, "number");
+  assert.equal(output.textContent, "6");
+
+  numberInput.value = "";
+  numberInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+  await tick();
+  assert.equal(S.n, null);
+  assert.equal(numberInput.value, "");
+  assert.equal(output.textContent, "1");
+
+  rangeInput.value = "8";
+  rangeInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+  await tick();
+  assert.equal(S.n, 8);
+  assert.equal(typeof S.n, "number");
+  assert.equal(output.textContent, "9");
+});

@@ -337,6 +337,12 @@ export class Generator {
         } else if (node.tag === "select") {
           properties.set("value", target);
           addEventChunk("change", `${target} = event.target.value;`);
+        } else if (inputType === "number" || inputType === "range") {
+          properties.set("value", target);
+          addEventChunk(
+            "input",
+            `${target} = Number.isNaN(event.target.valueAsNumber) ? null : event.target.valueAsNumber;`
+          );
         } else {
           properties.set("value", target);
           addEventChunk("input", `${target} = event.target.value;`);
