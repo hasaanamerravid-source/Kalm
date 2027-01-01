@@ -426,3 +426,43 @@ test("resolver rejects assignments to loop variables", () => {
     /Cannot assign to loop variable/
   );
 });
+
+test("numeric literals must be complete", () => {
+  for (const literal of ["0x", "10_", "1__0", "1e", "1e+"]) {
+    assert.throws(
+      () => compile(`app "T"\nstate\n  n = ${literal}\nview\n  p "x"`),
+      (error) => /not a valid number/.test(error.message),
+      `literal ${literal} should be rejected`
+    );
+  }
+});
+
+test("string escape sequences must be known and complete", () => {
+  assert.throws(
+    () => compile('app "T"\nview\n  p "a \\u12 b"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+  assert.throws(
+    () => compile('app "T"\nview\n  p "a \\x4 b"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+  assert.throws(
+    () => compile('app "T"\nview\n  p "a \\q b"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+  assert.throws(
+    () => compile('app "T"\nstate\n  n = "a \\uZZZZ"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+});
+
+test("string template text rejects incomplete unicode and hex escapes", () => {
+  assert.throws(
+    () => compile('app "T"\nstate\n  n = 1\nview\n  p "x {n} \\u12"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+  assert.throws(
+    () => compile('app "T"\nstate\n  n = 1\nview\n  p "x {n} \\x4"'),
+    (error) => /Invalid escape/.test(error.message)
+  );
+});

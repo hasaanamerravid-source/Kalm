@@ -346,6 +346,21 @@ export function parseStringTemplate(raw, line = null) {
     const ch = content[i];
 
     if (ch === "\\") {
+      const next = content[i + 1];
+      if (next === "u") {
+        let valid = false;
+        if (content[i + 2] === "{") {
+          const close = content.indexOf("}", i + 3);
+          valid = close !== -1 && /^[0-9a-fA-F]{4,}$/.test(content.slice(i + 3, close));
+        } else {
+          valid = /^[0-9a-fA-F]{4}$/.test(content.slice(i + 2, i + 6));
+        }
+        if (!valid) throw new KalmError('Invalid escape sequence "\\u" in string.', line);
+      } else if (next === "x") {
+        if (!/^[0-9a-fA-F]{2}$/.test(content.slice(i + 2, i + 4))) {
+          throw new KalmError('Invalid escape sequence "\\x" in string.', line);
+        }
+      }
       text += ch + (content[i + 1] || "");
       i++;
       continue;
@@ -1042,7 +1057,7 @@ export function parseSource(source) {
     if (/^(app|title)(\s|$)/.test(text)) {
       const rest = text.replace(/^(app|title)\s*/, "").trim();
       if (!rest) throw new KalmError("The app needs a title, for example: app \"My App\"", node.line);
-      program.title = rest.startsWith('"') || rest.startsWith("'") ? decodeString(readQuotedString(rest, 0).raw) : rest;
+      program.title = rest.startsWith('"') || rest.startsWith("'") ? decodeString(readQuotedString(rest, 0).raw, node.line) : rest;
       continue;
     }
 

@@ -59,7 +59,7 @@ export class Generator {
 
   stringValue(value, initializer = false) {
     if (!value) return JSON.stringify("");
-    if (!value.template) return JSON.stringify(decodeString(value.raw ?? ""));
+    if (!value.template) return JSON.stringify(decodeString(value.raw ?? "", value.line ?? null));
 
     let output = "`";
     for (const part of value.template) {
@@ -76,7 +76,7 @@ export class Generator {
   objectKey(key, initializer = false) {
     if (key.type === "identifier") return JSON.stringify(key.value);
     if (key.type === "number") return key.value;
-    if (key.type === "string") return JSON.stringify(decodeString(key.raw));
+    if (key.type === "string") return JSON.stringify(decodeString(key.raw, key.line ?? null));
     return this.expr(key, initializer);
   }
 
@@ -272,7 +272,7 @@ export class Generator {
   staticAttribute(element, name) {
     const attribute = element.attributes.find((item) => item.name === name);
     if (!attribute || attribute.value.kind !== "string") return null;
-    return decodeString(attribute.value.raw);
+    return decodeString(attribute.value.raw, element?.line ?? null);
   }
 
   view(node) {

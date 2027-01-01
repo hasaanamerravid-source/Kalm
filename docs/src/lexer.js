@@ -42,7 +42,7 @@ const ONE_CHAR_OPS = new Set([
   "}",
 ]);
 
-export function decodeString(raw) {
+export function decodeString(raw, line = null) {
   if (typeof raw !== "string" || raw.length < 2) return raw;
   const quote = raw[0];
   let out = "";
@@ -79,23 +79,55 @@ export function decodeString(raw) {
       case "0":
         out += "\0";
         break;
+      case "\\": case "'": case '"':
+        out += next;
+        break;
       case "u": {
-        const hex = raw.slice(i + 2, i + 6);
-        if (/^[0-9a-fA-F]{4}$/.test(hex)) {
-          out += String.fromCharCode(parseInt(hex, 16));
-          i += 4;
-        } else {
-          out += next;
+        if (raw[i + 2] === "{") {
+          const close = raw.indexOf("}", i + 3);
+          if (close === -1) {
+            throw invalidEscape(line, "\\u{...}");
+          }
+          const hex = raw.slice(i + 3, close);
+          if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length < 4) {
+            throw invalidEscape(line, "\\u{...}");
+          }
+          out += String.fromCodePoint(parseInt(hex, 16));
+          i = close;
+          break;
         }
+        const hex = raw.slice(i + 2, i + 6);
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+          throw invalidEscape(line, "\\u");
+        }
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 4;
+        break;
+      }
+      case "x": {
+        const hex = raw.slice(i + 2, i + 4);
+        if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
+          throw invalidEscape(line, "\\x");
+        }
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 3;
         break;
       }
       default:
-        out += next;
+        throw invalidEscape(line, "\\" + next);
     }
     i++;
   }
 
   return out;
+}
+
+function invalidEscape(line, sequence) {
+  return new KalmError(
+    `Invalid escape sequence "${sequence}" in string.`,
+    line,
+    "Use \\n, \\r, \\t, \\b, \\f, \\0, \\\\, or a complete \\\\uXXXX / \\\\xXX sequence."
+  );
 }
 
 export function readQuotedString(input, start) {
@@ -116,6 +148,12 @@ export function readQuotedString(input, start) {
   }
 
   throw new KalmError("Unterminated string.", null, "Add the matching quote at the end of the string.");
+}
+
+function isValidNumberLiteral(raw) {
+  if (/^0[xX]/.test(raw)) return /^[0-9a-fA-F]+$/.test(raw.slice(2));
+  if (raw.startsWith(".")) return /^\.\d+(?:_\d+)*$/.test(raw);
+  return /^\d+(?:_\d+)*(?:\.(?:\d+(?:_\d+)*)?)?(?:[eE][+-]?\d+)?$/.test(raw);
 }
 
 export function tokenizeExpression(input, line = null) {
@@ -155,13 +193,16 @@ export function tokenizeExpression(input, line = null) {
 
       const raw = source.slice(start, i);
       if (raw === ".") fail("A number must contain digits.");
+      if (!isValidNumberLiteral(raw)) {
+        fail(`"${raw}" is not a valid number literal.`, line);
+      }
       tokens.push({ type: "number", value: raw, line });
       continue;
     }
 
     if (ch === '"' || ch === "'") {
       const result = readQuotedString(source, i);
-      tokens.push({ type: "string", value: decodeString(result.raw), raw: result.raw, line });
+      tokens.push({ type: "string", value: decodeString(result.raw, line), raw: result.raw, line });
       i = result.end;
       continue;
     }
