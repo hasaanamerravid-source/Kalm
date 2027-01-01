@@ -358,14 +358,49 @@ export function dewRuntime() {
     return a && b && a.type === b.type && (a.key == null) === (b.key == null);
   }
 
+  function longestIncreasingPositions(entries) {
+    const kept = new Set();
+    if (!entries.length) return kept;
+
+    const tails = [];
+    const tailEntries = [];
+    const previous = new Array(entries.length).fill(-1);
+
+    for (let i = 0; i < entries.length; i++) {
+      const value = entries[i].value;
+      let low = 0;
+      let high = tails.length;
+
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (tails[middle] < value) low = middle + 1;
+        else high = middle;
+      }
+
+      tails[low] = value;
+      tailEntries[low] = i;
+      if (low > 0) previous[i] = tailEntries[low - 1];
+    }
+
+    let cursor = tailEntries[tails.length - 1];
+    while (cursor !== -1) {
+      kept.add(entries[cursor].index);
+      cursor = previous[cursor];
+    }
+    return kept;
+  }
+
   function patchChildren(parent, oldChildren, newChildren) {
     const oldList = oldChildren || [];
     const newList = newChildren || [];
     const oldKeyed = new Map();
+    const oldPositions = new Map();
     const seenKeys = new Set();
     const duplicateKeys = new Set();
 
-    for (const child of oldList) {
+    for (let i = 0; i < oldList.length; i++) {
+      const child = oldList[i];
+      oldPositions.set(child, i);
       if (child && child.key != null) {
         let bucket = oldKeyed.get(child.key);
         if (!bucket) {
@@ -390,6 +425,7 @@ export function dewRuntime() {
 
     const reused = new Set();
     const newElements = [];
+    const oldSequence = [];
 
     for (let i = 0; i < newList.length; i++) {
       const nextChild = newList[i];
@@ -411,6 +447,7 @@ export function dewRuntime() {
       if (oldChild) {
         patch(oldChild, nextChild, parent);
         reused.add(oldChild);
+        oldSequence.push({ index: i, value: oldPositions.get(oldChild) });
       } else {
         createDom(nextChild);
       }
@@ -424,11 +461,16 @@ export function dewRuntime() {
       }
     }
 
-    for (let i = 0; i < newElements.length; i++) {
+    // Reused elements already appear in their old relative order. Keep the
+    // longest increasing subsequence in place and move only the rest (plus
+    // any newly created elements), walking backwards so the next element is
+    // always a valid insertion anchor.
+    const kept = longestIncreasingPositions(oldSequence);
+    for (let i = newElements.length - 1; i >= 0; i--) {
       const element = newElements[i];
-      if (!element) continue;
-      const reference = parent.childNodes[i] || null;
-      if (element !== reference) parent.insertBefore(element, reference);
+      if (!element || kept.has(i)) continue;
+      const reference = i + 1 < newElements.length ? newElements[i + 1] : null;
+      parent.insertBefore(element, reference);
     }
   }
 

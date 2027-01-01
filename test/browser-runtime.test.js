@@ -381,3 +381,33 @@ view
   assert.equal(typeof S.n, "number");
   assert.equal(output.textContent, "9");
 });
+
+test("keyed reordering moves only items outside the longest increasing subsequence", async () => {
+  const { document, window } = mount(`app "Minimal Moves"
+
+state
+  items = [{ id: 1, label: "one" }, { id: 2, label: "two" }, { id: 3, label: "three" }]
+
+view
+  ul
+    for item in items
+      li key=item.id "{item.label}"
+`);
+  await tick();
+
+  const list = document.querySelector("ul");
+  const labels = () => [...document.querySelectorAll("li")].map((li) => li.textContent).join(",");
+  const originalInsertBefore = list.insertBefore.bind(list);
+  let insertions = 0;
+  list.insertBefore = (node, reference) => {
+    insertions++;
+    return originalInsertBefore(node, reference);
+  };
+
+  const S = window.__kalm.S;
+  S.items = [S.items[1], S.items[2], S.items[0]];
+  await tick();
+
+  assert.equal(labels(), "two,three,one");
+  assert.equal(insertions, 1);
+});
