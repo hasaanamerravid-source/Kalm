@@ -791,6 +791,44 @@ export function parseViewList(nodes) {
 /* Program                                                                    */
 /* -------------------------------------------------------------------------- */
 
+function collectReferencedIdentifiers(node, names = new Set()) {
+  if (!node || typeof node !== "object") return names;
+
+  switch (node.type) {
+    case "identifier":
+      names.add(node.value);
+      break;
+    case "member":
+      collectReferencedIdentifiers(node.object, names);
+      if (node.computed) collectReferencedIdentifiers(node.property, names);
+      break;
+    case "call":
+      collectReferencedIdentifiers(node.callee, names);
+      for (const arg of node.args) collectReferencedIdentifiers(arg, names);
+      break;
+    case "array":
+      for (const element of node.elements) collectReferencedIdentifiers(element, names);
+      break;
+    case "object":
+      for (const property of node.properties) collectReferencedIdentifiers(property.value, names);
+      break;
+    case "unary":
+      collectReferencedIdentifiers(node.argument, names);
+      break;
+    case "binary":
+      collectReferencedIdentifiers(node.left, names);
+      collectReferencedIdentifiers(node.right, names);
+      break;
+    case "ternary":
+      collectReferencedIdentifiers(node.test, names);
+      collectReferencedIdentifiers(node.consequent, names);
+      collectReferencedIdentifiers(node.alternate, names);
+      break;
+  }
+
+  return names;
+}
+
 function parseStateDeclaration(text, line) {
   const assignment = findAssignmentOperator(text);
   if (!assignment || assignment.op !== "=") {
@@ -912,6 +950,30 @@ export function parseSource(source) {
       node.line,
       "Top-level blocks are app, state, style, view, and fn."
     );
+  }
+
+  // State initializers run in declaration order before the reactive proxy
+  // exists. Catch forward/self references here instead of throwing a cryptic
+  // JavaScript TDZ error in the generated page.
+  const initialized = new Set();
+  for (const declaration of program.state) {
+    for (const ref of collectReferencedIdentifiers(declaration.value)) {
+      if (ref === declaration.name) {
+        throw new KalmError(
+          `State "${ref}" cannot reference itself during initialization.`,
+          declaration.line,
+          "Give it an initial value first, then update it in a function."
+        );
+      }
+      if (!initialized.has(ref) && stateNames.has(ref)) {
+        throw new KalmError(
+          `State "${ref}" is used before it is declared in "${declaration.name}".`,
+          declaration.line,
+          `Move "${ref}" above "${declaration.name}" so its initializer can read it.`
+        );
+      }
+    }
+    initialized.add(declaration.name);
   }
 
   return program;
