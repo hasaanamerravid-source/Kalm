@@ -257,6 +257,54 @@ The current fast subset supports:
 It does **not** yet support strings, arrays, objects, DOM access, state access,
 or `for...of` inside a fast function. Keep those in ordinary Kalm functions.
 
+## Type annotations
+
+Variables, function parameters, and return values can carry a type
+annotation. The supported types are `number`, `string`, and `boolean`.
+
+```kalm
+state
+  count: number = 0
+
+fn describe(text: string) -> string
+  return text
+
+fn add a b
+  let total: number = a + b
+```
+
+Annotations are accepted in three places:
+
+- State declarations and `let` statements: `name: type = value`.
+- Function parameter lists: `fn f(x: number, y: string)`.
+- Function headers: `fn f() -> number`.
+
+Literal values are checked against the declared type, so
+`let x: number = "a"` or `state count: string = 0` are rejected.
+
+## Imports
+
+A top-level `import "file.kalm"` line loads another `.kalm` file, relative to
+the importing file. The imported file is parsed (its own imports are loaded
+recursively) and its state, view, style, and function declarations are merged
+into the importing program.
+
+```kalm
+import "helper.kalm"
+
+view
+  p "Value: {answer}"
+```
+
+`helper.kalm`:
+
+```kalm
+state
+  answer = 42
+```
+
+Duplicate state or function names across files are rejected.
+
 ## Expressions
 
 Kalm supports:
@@ -275,12 +323,13 @@ Kalm supports:
 
 Kalm 0.1 is a prototype. It does not yet have:
 
-- multi-file imports,
-- static types,
 - a standard library beyond JavaScript/browser APIs,
-- SVG namespace handling,
-- WASM support outside the pure numeric `fast fn` subset,
-- source maps or a formatter.
+- WASM support outside the pure numeric `fast fn` subset.
+
+Static types (`number`, `string`, `boolean`) are supported for state,
+`let`, parameters, and return values. Generated JavaScript also carries a
+`sourceMappingURL` data URI, and a formatter is available as
+`format(source)` (see `src/format.js`).
 
 The generated output is plain HTML, CSS, and JavaScript, so it can be deployed to
 any static host.
