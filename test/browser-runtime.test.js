@@ -456,3 +456,18 @@ view
   assert.equal(labels(), "two,three,one");
   assert.equal(insertions, 1);
 });
+
+test("svg elements render in the SVG namespace", async () => {
+  const { document } = mount(`app "Svg"
+
+view
+  svg viewBox="0 0 24 24"
+    circle cx="4" cy="4" r="3"
+    path d="M0 0 L10 10"
+`);
+  await tick();
+
+  assert.equal(document.querySelector("svg").namespaceURI, "http://www.w3.org/2000/svg");
+  assert.equal(document.querySelector("circle").namespaceURI, "http://www.w3.org/2000/svg");
+  assert.equal(document.querySelector("path").namespaceURI, "http://www.w3.org/2000/svg");
+});

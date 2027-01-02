@@ -1,6 +1,24 @@
 export function dewRuntime() {
   "use strict";
 
+  /* ----------------------------- SVG support ----------------------------- */
+
+  // Elements with these tag names belong to the SVG namespace. They are
+  // created with createElementNS so that SVG attributes and children work.
+  const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  const SVG_TAGS = new Set([
+    "svg", "animate", "animateMotion", "animateTransform", "circle", "clipPath",
+    "defs", "desc", "ellipse", "feBlend", "feColorMatrix", "feComponentTransfer",
+    "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap",
+    "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG",
+    "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology",
+    "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile",
+    "feTurbulence", "filter", "foreignObject", "g", "image", "line", "linearGradient",
+    "marker", "mask", "mesh", "meshgradient", "meshpatch", "meshrow", "metadata",
+    "mpath", "path", "pattern", "polygon", "polyline", "radialGradient", "rect",
+    "set", "stop", "switch", "symbol", "text", "textPath", "tspan", "use", "view",
+  ]);
+
   /* ----------------------------- vdom helpers ---------------------------- */
 
   function isVNode(value) {
@@ -309,7 +327,9 @@ export function dewRuntime() {
       return vnode.el;
     }
 
-    const el = document.createElement(vnode.type);
+    const el = SVG_TAGS.has(vnode.type)
+      ? document.createElementNS(SVG_NAMESPACE, vnode.type)
+      : document.createElement(vnode.type);
     vnode.el = el;
 
     for (const child of vnode.children) {
