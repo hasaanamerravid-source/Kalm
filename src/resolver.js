@@ -12,6 +12,8 @@ const ALLOWED_GLOBALS = new Set([
   "Uint16Array", "Uint32Array", "WeakMap", "WeakSet", "AggregateError",
   "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "isFinite",
   "isNaN", "parseFloat", "parseInt", "structuredClone", "undefined",
+  "abs", "clamp", "ceil", "floor", "join", "len", "lower", "max", "min",
+  "round", "trim", "upper",
 
   // Browser and Web APIs.
   "AbortController", "AbortSignal", "Audio", "Blob", "CSS", "CustomEvent",

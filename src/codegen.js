@@ -3,6 +3,7 @@ import { dewRuntime } from "./runtime.js";
 import { generateWasm } from "./wasm.js";
 import { KalmError } from "./errors.js";
 import { buildSourceMap, sourceMapComment } from "./sourcemap.js";
+import { stdlibPrelude } from "./stdlib.js";
 
 class Writer {
   constructor(level = 1) {
@@ -522,6 +523,8 @@ ${wrappers}
     const functionExports = this.program.functions.map((fn) => `${fn.name}: ${fn.name}`).join(", ");
 
     const js = `"use strict";
+
+${stdlibPrelude()}
 
 const Dew = (${runtimeSource})();
 const __kalmApp = Dew.create(__kalmRender);
