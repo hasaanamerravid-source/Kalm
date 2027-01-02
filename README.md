@@ -31,8 +31,11 @@ indentation-based `.kalm` file into a standalone HTML page.**
 - **Static types** — optional `number`, `string`, and `boolean`
   annotations for state, `let`, parameters, and return values, with
   literal mismatch checks.
+- **A standard library** — `abs`, `min`, `max`, `clamp`, `round`, `floor`,
+  `ceil`, `len`, `join`, `upper`, `lower`, and `trim` as globals.
 - **Optional WebAssembly kernels** — mark a pure numeric function `fast`
-  to compile it to WASM, with an automatic JavaScript fallback.
+  to compile it to WASM, with an automatic JavaScript fallback; `fast`
+  functions that use string values run on the JavaScript fallback.
 - **Zero runtime dependencies** — the generated app needs no npm, React,
   or CDN.
 
@@ -125,18 +128,21 @@ editors/vscode/          VS Code syntax extension and snippets
 bin/kalm.js              CLI: build, check, playground
 src/lexer.js             Expression tokenizer and string handling
 src/parser.js            Indentation tree, expressions, statements, views,
-                         imports, and the formatter entry point
+                         imports, type annotations, and param/return types
 src/codegen.js           CSS and JavaScript generation
 src/resolver.js          Name resolution and validation pass
 src/runtime.js           Embedded reactive virtual-DOM runtime
 src/wasm.js              Fast-function WebAssembly backend
 src/sourcemap.js         Source map generation for emitted JavaScript
+src/stdlib.js            Kalm standard library emitted into generated pages
+src/format.js            Kalm formatter (format(source))
 src/compiler.js          Public compile()/check() API and HTML wrapper
 playground/              Browser editor and live preview
 assets/                  Logo and brand assets
 examples/                Counter, tasks, calculator, and WASM Fibonacci examples
 bench/                   CPU benchmark and Rust reference
-test/                    Compiler, WASM, formatter, imports, and jsdom browser-runtime tests
+test/                    Compiler, WASM, source maps, formatter, imports,
+                         stdlib, types, and jsdom browser-runtime tests
 SYNTAX.md                Full syntax reference
 PERFORMANCE.md           Performance model and honest Rust comparison
 ```
@@ -193,7 +199,8 @@ const { html, css, js, ast } = compile(source);
 ## Performance and the Rust question
 
 Kalm 0.1 has a small reactive JavaScript runtime for UI and an experimental
-`fast fn` subset that compiles pure numeric functions to WebAssembly.
+`fast fn` subset that compiles pure numeric functions to WebAssembly;
+`fast` functions that use string values run on the JavaScript fallback.
 
 It would still be misleading to claim that every Kalm program is automatically
 as fast as optimized Rust. For browser UI work, the DOM, CSS layout, painting,
@@ -215,7 +222,6 @@ codebase.
 
 Still open limits (see [`SYNTAX.md`](SYNTAX.md)):
 
-- a standard library beyond JavaScript/browser APIs,
 - WASM support outside the pure numeric `fast fn` subset.
 
 GitHub Linguist does not know Kalm yet, so `.gitattributes` maps `.kalm` files to

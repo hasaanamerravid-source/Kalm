@@ -254,7 +254,13 @@ The current fast subset supports:
 - `return`,
 - calls to other `fast fn` functions.
 
-It does **not** yet support strings, arrays, objects, DOM access, state access,
+Fast functions that use string values — string parameters (for example
+`fast fn greet(name: string) -> string`), string literals, or simple string
+operations such as `"Hi " + name` — are accepted by the parser but are
+executed through the JavaScript fallback, because the WebAssembly MVP
+backend has no string support.
+
+It does **not** yet support arrays, objects, DOM access, state access,
 or `for...of` inside a fast function. Keep those in ordinary Kalm functions.
 
 ## Type annotations
@@ -281,6 +287,27 @@ Annotations are accepted in three places:
 
 Literal values are checked against the declared type, so
 `let x: number = "a"` or `state count: string = 0` are rejected.
+
+## Standard library
+
+Kalm provides a small set of global functions for common numeric and string
+operations:
+
+- `abs(x)`, `min(...)`, `max(...)` — variadic numeric helpers.
+- `clamp(x, min, max)` — constrains a value into a range.
+- `round(x)`, `floor(x)`, `ceil(x)` — numeric rounding.
+- `len(value)` — length of a string or array.
+- `join(list, sep)` — joins array items; `sep` defaults to `,`.
+- `upper(s)`, `lower(s)`, `trim(s)` — string case and whitespace helpers.
+
+```kalm
+view
+  p "Max: {max(1, 5)}"
+  p "Joined: {join([1, 2], \"-\")}"
+```
+
+These names are globals; local variables and function names can still shadow
+them.
 
 ## Imports
 
@@ -323,7 +350,6 @@ Kalm supports:
 
 Kalm 0.1 is a prototype. It does not yet have:
 
-- a standard library beyond JavaScript/browser APIs,
 - WASM support outside the pure numeric `fast fn` subset.
 
 Static types (`number`, `string`, `boolean`) are supported for state,
