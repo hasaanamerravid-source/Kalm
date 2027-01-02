@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { KalmError } from "./errors.js";
 import { decodeString, isCommentLine, readQuotedString, tokenizeExpression } from "./lexer.js";
 
@@ -1035,7 +1037,9 @@ function parseFunction(node) {
   };
 }
 
-export function parseSource(source) {
+export function parseSource(source, options = {}) {
+  const filename = options.filename || null;
+  const loading = options.loading || new Set();
   const topNodes = buildIndentTree(source);
   const program = {
     title: "Kalm App",
@@ -1047,6 +1051,7 @@ export function parseSource(source) {
 
   const stateNames = new Set();
   const functionNames = new Set();
+  const imports = [];
   const addState = (declaration, line) => {
     if (stateNames.has(declaration.name)) {
       throw new KalmError(`State "${declaration.name}" is declared more than once.`, line);
@@ -1057,6 +1062,12 @@ export function parseSource(source) {
 
   for (const node of topNodes) {
     const text = node.text;
+
+    const importMatch = /^import\s+"([^"]+)"$/.exec(text);
+    if (importMatch) {
+      imports.push(importMatch[1]);
+      continue;
+    }
 
     if (/^(app|title)(\s|$)/.test(text)) {
       const rest = text.replace(/^(app|title)\s*/, "").trim();
@@ -1137,6 +1148,48 @@ export function parseSource(source) {
       }
     }
     initialized.add(declaration.name);
+  }
+
+  // Resolve imports after the main program is built. Each imported file is
+  // parsed (which recursively resolves its own imports) and its state,
+  // view, and function declarations are merged into this program.
+  for (const spec of imports) {
+    const resolved = filename
+      ? path.resolve(path.dirname(filename), spec)
+      : path.resolve(spec);
+
+    if (loading.has(resolved)) {
+      throw new KalmError(`Circular import of "${spec}".`, null);
+    }
+    loading.add(resolved);
+
+    let content;
+    try {
+      content = fs.readFileSync(resolved, "utf8");
+    } catch {
+      throw new KalmError(`Cannot find imported file "${spec}".`, null);
+    }
+
+    const imported = parseSource(content, { filename: resolved, loading });
+
+    for (const declaration of imported.state) {
+      if (stateNames.has(declaration.name)) {
+        throw new KalmError(`State "${declaration.name}" is declared more than once.`, declaration.line);
+      }
+      stateNames.add(declaration.name);
+      program.state.push(declaration);
+    }
+
+    for (const fn of imported.functions) {
+      if (functionNames.has(fn.name)) {
+        throw new KalmError(`Function "${fn.name}" is declared more than once.`, fn.line);
+      }
+      functionNames.add(fn.name);
+      program.functions.push(fn);
+    }
+
+    program.view.push(...imported.view);
+    program.styles.push(...imported.styles);
   }
 
   return program;

@@ -27,7 +27,7 @@ export function compile(source, options = {}) {
   let javascript;
 
   try {
-    program = resolveProgram(parseSource(source));
+    program = resolveProgram(parseSource(source, options));
     const generator = new Generator(program);
     css = generator.css();
     javascript = generator.javascript(options.target || "#app");
