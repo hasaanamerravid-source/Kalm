@@ -2,6 +2,7 @@ import { decodeString } from "./lexer.js";
 import { dewRuntime } from "./runtime.js";
 import { generateWasm } from "./wasm.js";
 import { KalmError } from "./errors.js";
+import { buildSourceMap, sourceMapComment } from "./sourcemap.js";
 
 class Writer {
   constructor(level = 1) {
@@ -48,6 +49,57 @@ const UNARY_OPERATORS = {
 function eventPropertyName(eventName) {
   const name = String(eventName);
   return `on${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}
+
+function collectMinLine(nodes, lines) {
+  for (const node of nodes || []) {
+    if (node && node.line != null) lines.push(node.line - 1);
+    for (const key of ["consequent", "alternate", "children", "params"]) {
+      const value = node[key];
+      if (Array.isArray(value)) collectMinLine(value, lines);
+    }
+  }
+}
+
+// Compute, for each generated JS line, the 0-based source line it belongs to.
+// Lines before the first mapped construct (the state initializer, a
+// function declaration, or the render function) have no mapping.
+function computeSourceMapOwners(js, program) {
+  const lines = js.split("\n");
+  const owners = new Array(lines.length).fill(null);
+
+  const fnLines = new Map();
+  for (const fn of program.functions) {
+    fnLines.set(fn.name, fn.line - 1);
+    if (fn.fast) fnLines.set("__kalmJs_" + fn.name, fn.line - 1);
+  }
+
+  let stateAnchor = null;
+  if (program.state.length) {
+    stateAnchor = Math.min(...program.state.map((item) => item.line - 1));
+  }
+
+  const viewLines = [];
+  collectMinLine(program.view, viewLines);
+  let viewAnchor = viewLines.length ? Math.min(...viewLines) : null;
+
+  let current = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^const S = __kalmApp\.state\(/.test(line)) {
+      current = stateAnchor;
+    } else {
+      const match = /^function (\w+)\(/.exec(line);
+      if (match) {
+        current = fnLines.get(match[1]) ?? null;
+      } else if (/^function __kalmRender\(\) \{/.test(line)) {
+        current = viewAnchor;
+      }
+    }
+    owners[i] = current;
+  }
+
+  return owners;
 }
 
 export class Generator {
@@ -469,7 +521,7 @@ ${wrappers}
     const render = this.renderFunction();
     const functionExports = this.program.functions.map((fn) => `${fn.name}: ${fn.name}`).join(", ");
 
-    return `"use strict";
+    const js = `"use strict";
 
 const Dew = (${runtimeSource})();
 const __kalmApp = Dew.create(__kalmRender);
@@ -489,5 +541,8 @@ if (typeof window !== "undefined") {
   };
 }
 `;
+    const owners = computeSourceMapOwners(js, this.program);
+    const map = buildSourceMap(js.split("\n"), owners);
+    return js + "\n" + sourceMapComment(map) + "\n";
   }
 }
