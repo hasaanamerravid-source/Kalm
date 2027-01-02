@@ -34,6 +34,49 @@ function assertBindingName(name, line, kind = "name") {
   }
 }
 
+// Supported static type annotations for let/state declarations, function
+// parameters, and function return types.
+const KALM_TYPES = new Set(["number", "string", "boolean"]);
+
+function parseTypeAnnotation(text, line) {
+  const match = /^([A-Za-z_$][\w$]*)\s*:\s*(\w+)$/.exec(text.trim());
+  if (!match) {
+    throw new KalmError(`Expected "name: type", for example: count: number = 0`, line);
+  }
+  const name = match[1];
+  const type = match[2];
+  if (!KALM_TYPES.has(type)) {
+    throw new KalmError(`Unknown type "${type}". Supported types: number, string, boolean.`, line);
+  }
+  assertBindingName(name, line, "variable name");
+  return { name, type };
+}
+
+// Collect every `return` statement in a statement list, including nested
+// blocks (if/while/for bodies).
+function collectReturnStatements(statements, out) {
+  for (const statement of statements || []) {
+    if (!statement || typeof statement !== "object") continue;
+    if (statement.type === "return") out.push(statement);
+    for (const key of ["body", "consequent", "alternate"]) {
+      if (Array.isArray(statement[key])) collectReturnStatements(statement[key], out);
+    }
+  }
+}
+
+function checkTypeValue(valueNode, type, line) {
+  if (!valueNode) return;
+  if (valueNode.type === "number" && type !== "number") {
+    throw new KalmError(`A number cannot be assigned to "${type}".`, line);
+  }
+  if (valueNode.type === "string" && type !== "string") {
+    throw new KalmError(`A string cannot be assigned to "${type}".`, line);
+  }
+  if (valueNode.type === "boolean" && type !== "boolean") {
+    throw new KalmError(`A boolean cannot be assigned to "${type}".`, line);
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Indentation tree                                                           */
 /* -------------------------------------------------------------------------- */
@@ -494,12 +537,20 @@ export function parseStatement(input, line = null) {
     if (!equals || equals.op !== "=") {
       throw new KalmError("A let statement needs a name and value, for example: let total = 0", line);
     }
-    const name = equals.left.trim();
+    let name = equals.left.trim();
+    let type = null;
+    if (/^([A-Za-z_$][\w$]*)\s*:\s*(\w+)$/.test(name)) {
+      const annotation = parseTypeAnnotation(name, line);
+      name = annotation.name;
+      type = annotation.type;
+    }
     assertBindingName(name, line, "variable name");
+    const value = parseExpression(equals.right, line);
+    if (type) checkTypeValue(value, type, line);
     return {
       type: "let",
       name,
-      value: parseExpression(equals.right, line),
+      value,
       line,
     };
   }
@@ -983,10 +1034,19 @@ function parseStateDeclaration(text, line) {
     throw new KalmError('State should be "name = value", for example: count = 0', line);
   }
 
-  const name = assignment.left.trim();
+  let name = assignment.left.trim();
+  let type = null;
+  if (/^([A-Za-z_$][\w$]*)\s*:\s*(\w+)$/.test(name)) {
+    const annotation = parseTypeAnnotation(name, line);
+    name = annotation.name;
+    type = annotation.type;
+  }
   assertBindingName(name, line, "state name");
 
-  return { name, value: parseExpression(assignment.right, line), line };
+  const value = parseExpression(assignment.right, line);
+  if (type) checkTypeValue(value, type, line);
+
+  return { name, value, line };
 }
 
 function parseFunction(node) {
@@ -998,25 +1058,49 @@ function parseFunction(node) {
   const name = nameMatch[1];
   assertBindingName(name, node.line, "function name");
   let parameterText = header.slice(name.length).trim();
+  let fnReturnType = null;
+  const inParens = parameterText.startsWith("(");
 
   if (parameterText.startsWith("(")) {
     const close = parameterText.indexOf(")");
     if (close === -1) throw new KalmError("Missing closing ) in function parameters.", node.line);
-    const trailing = parameterText.slice(close + 1).trim();
+    let trailing = parameterText.slice(close + 1).trim();
     if (trailing) {
-      throw new KalmError(
-        `Unexpected text after function parameters: "${trailing}".`,
-        node.line,
-        "Put each statement on its own indented line below the function header."
-      );
+      const arrowMatch = /^->\s*(\w+)$/.exec(trailing);
+      if (!arrowMatch) {
+        throw new KalmError(
+          `Unexpected text after function parameters: "${trailing}".`,
+          node.line,
+          "Put each statement on its own indented line below the function header."
+        );
+      }
+      const returnType = arrowMatch[1];
+      if (!KALM_TYPES.has(returnType)) {
+        throw new KalmError(`Unknown type "${returnType}". Supported types: number, string, boolean.`, node.line);
+      }
+      fnReturnType = returnType;
     }
     parameterText = parameterText.slice(1, close);
   }
 
-  const params = parameterText
-    .split(/[,\s]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const params = [];
+  const paramParts = inParens ? parameterText.split(",") : parameterText.split(/\s+/);
+  for (const part of paramParts) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const paramMatch = /^([A-Za-z_$][\w$]*)\s*:\s*(\w+)$/.exec(trimmed);
+    if (paramMatch) {
+      if (!KALM_TYPES.has(paramMatch[2])) {
+        throw new KalmError(`Unknown type "${paramMatch[2]}". Supported types: number, string, boolean.`, node.line);
+      }
+      params.push(paramMatch[1]);
+    } else {
+      if (/\s/.test(trimmed)) {
+        throw new KalmError(`Unexpected parameter "${trimmed}".`, node.line);
+      }
+      params.push(trimmed);
+    }
+  }
 
   const seenParams = new Set();
   for (const param of params) {
@@ -1027,11 +1111,20 @@ function parseFunction(node) {
     seenParams.add(param);
   }
 
+  const body = parseStatementList(node.children);
+  if (fnReturnType) {
+    const returns = [];
+    collectReturnStatements(body, returns);
+    for (const statement of returns) {
+      if (statement.argument) checkTypeValue(statement.argument, fnReturnType, node.line);
+    }
+  }
+
   return {
     type: "function",
     name,
     params,
-    body: parseStatementList(node.children),
+    body,
     line: node.line,
     fast,
   };
