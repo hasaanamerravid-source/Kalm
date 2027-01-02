@@ -1,5 +1,6 @@
 import { KalmError } from "./errors.js";
 import { parseStringTemplate } from "./parser.js";
+import { usesStringValues } from "./wasm.js";
 
 const ALLOWED_GLOBALS = new Set([
   // Language and built-in objects.
@@ -139,7 +140,7 @@ class Resolver {
       this.resolveStatements(fn.body, scope, ctx);
       this.callEdges.set(fn.name, ctx.calls);
       if (ctx.accessesState) directlyStateful.add(fn.name);
-      if (fn.fast) fastFunctions.add(fn.name);
+      if (fn.fast && !usesStringValues(fn)) fastFunctions.add(fn.name);
     }
 
     this.statefulFunctions = this.propagateCalls(directlyStateful);

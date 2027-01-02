@@ -1,6 +1,6 @@
 import { decodeString } from "./lexer.js";
 import { dewRuntime } from "./runtime.js";
-import { generateWasm } from "./wasm.js";
+import { generateWasm, getWasmFunctions } from "./wasm.js";
 import { KalmError } from "./errors.js";
 import { buildSourceMap, sourceMapComment } from "./sourcemap.js";
 import { stdlibPrelude } from "./stdlib.js";
@@ -493,17 +493,18 @@ export class Generator {
     const state = this.stateObject();
     const fastFunctions = this.program.functions.filter((fn) => fn.fast);
     const normalFunctions = this.program.functions.filter((fn) => !fn.fast);
-    const wasmBytes = generateWasm(fastFunctions);
+    const wasmFunctions = getWasmFunctions(fastFunctions);
+    const wasmBytes = generateWasm(wasmFunctions);
+
+    const fallbacks = fastFunctions
+      .map((fn) => this.function(fn, `__kalmJs_${fn.name}`))
+      .join("\n\n");
+    const wrappers = fastFunctions.map((fn) => this.fastWrapper(fn)).join("\n\n");
 
     let wasmSetup = "";
-    if (wasmBytes.length) {
+    if (wasmFunctions.length) {
       const byteList = Array.from(wasmBytes).join(", ");
-      const fallbacks = fastFunctions
-        .map((fn) => this.function(fn, `__kalmJs_${fn.name}`))
-        .join("\n\n");
-      const wrappers = fastFunctions.map((fn) => this.fastWrapper(fn)).join("\n\n");
-
-      wasmSetup = `const __kalmWasmBytes = new Uint8Array([${byteList}]);
+      wasmSetup += `const __kalmWasmBytes = new Uint8Array([${byteList}]);
 let __kalmWasmExports = null;
 try {
   __kalmWasmExports = new WebAssembly.Instance(new WebAssembly.Module(__kalmWasmBytes), {}).exports;
@@ -511,7 +512,12 @@ try {
   console.warn("Kalm WebAssembly unavailable; using JavaScript fallback.", __kalmWasmError);
 }
 
-${fallbacks}
+`;
+    } else if (fastFunctions.length) {
+      wasmSetup += "let __kalmWasmExports = null;\n\n";
+    }
+    if (fastFunctions.length) {
+      wasmSetup += `${fallbacks}
 
 ${wrappers}
 

@@ -441,3 +441,36 @@ export function generateWasm(fastFunctions) {
 
   return new Uint8Array(bytes);
 }
+
+// A fast function can only run in WebAssembly when it never touches
+// string values: the MVP wasm backend has no string support. Fast
+// functions that use strings (string parameters, string literals, or
+// string-typed lets/returns) are executed through their JavaScript
+// fallback instead.
+
+function containsStringNode(value, seen) {
+  if (Array.isArray(value)) {
+    return value.some((item) => containsStringNode(item, seen));
+  }
+  if (value && typeof value === "object") {
+    if (seen.has(value)) return false;
+    seen.add(value);
+    if (value.type === "string") return true;
+    return Object.values(value).some((item) => containsStringNode(item, seen));
+  }
+  return false;
+}
+
+export function usesStringValues(fn) {
+  if (Array.isArray(fn.paramTypes)) {
+    for (const param of fn.paramTypes) {
+      if (param.type === "string") return true;
+    }
+  }
+  if (fn.returnType === "string") return true;
+  return containsStringNode(fn.body, new Set());
+}
+
+export function getWasmFunctions(fastFunctions) {
+  return fastFunctions.filter((fn) => !usesStringValues(fn));
+}

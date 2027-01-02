@@ -552,6 +552,7 @@ export function parseStatement(input, line = null) {
       name,
       value,
       line,
+      annotation: type,
     };
   }
 
@@ -1084,6 +1085,7 @@ function parseFunction(node) {
   }
 
   const params = [];
+  const paramTypes = [];
   const paramParts = inParens ? parameterText.split(",") : parameterText.split(/\s+/);
   for (const part of paramParts) {
     const trimmed = part.trim();
@@ -1094,6 +1096,7 @@ function parseFunction(node) {
         throw new KalmError(`Unknown type "${paramMatch[2]}". Supported types: number, string, boolean.`, node.line);
       }
       params.push(paramMatch[1]);
+      paramTypes.push({ name: paramMatch[1], type: paramMatch[2] });
     } else {
       if (/\s/.test(trimmed)) {
         throw new KalmError(`Unexpected parameter "${trimmed}".`, node.line);
@@ -1124,6 +1127,8 @@ function parseFunction(node) {
     type: "function",
     name,
     params,
+    paramTypes,
+    returnType: fnReturnType,
     body,
     line: node.line,
     fast,
